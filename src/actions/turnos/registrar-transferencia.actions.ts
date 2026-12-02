@@ -84,7 +84,8 @@ export async function registrarTransferencia(
       where: {
         id: turnoId,
         estado: ESTADOS_TURNO[0],
-        estadoPago: { in: [...ESTADOS_PAGO_REINTENTABLES, ESTADOS_PAGO[6]] },
+        estadoPago: turno.estadoPago,
+        metodoPago: turno.metodoPago,
       },
       data: {
         tipoPago,

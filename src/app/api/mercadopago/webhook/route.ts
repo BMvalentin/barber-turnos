@@ -1,221 +1,77 @@
-// app/api/mercadopago/webhook/route.ts
-import crypto from "crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
 import { Payment } from "mercadopago";
-import { obtenerClienteMP } from "@/lib/mercadopago/obtener-cliente";
-import { confirmarTurnoPorPago } from "@/lib/confirmar-turno-por-pago";
-import { ESTADOS_TURNO, ESTADOS_PAGO } from "@/lib/constants";
-import { revalidarCacheTurno } from "@/lib/revalidar/revalidar-cache-turno";
-import { obtenerFechaSola } from "@/lib/utils/obtener-fecha-sola";
 import { z } from "zod";
+import { obtenerClienteMP } from "@/lib/mercadopago/obtener-cliente";
+import { esquemaIdPago, procesarPagoTurno } from "@/lib/mercadopago/procesar-pago-turno";
 
 export const runtime = "nodejs";
+export const maxDuration = 20;
+const esquemaEvento = z.object({ type: z.string().min(1) });
 
-const esquemaIdPago = z.union([z.string().regex(/^\d{1,32}$/), z.number().int().positive()]);
-const esquemaNotificacion = z.object({
-  type: z.string().optional(),
-  topic: z.string().optional(),
-  data: z.object({ id: esquemaIdPago }).optional(),
-  id: esquemaIdPago.optional(),
-});
-
-/**
- * Verifica la firma X-Signature que envía Mercado Pago.
- * Manifiesto: id:{paymentId};request-id:{x-request-id};ts:{ts};
- * Firma: HMAC-SHA256 del manifiesto con MP_WEBHOOK_SECRET.
- * MP_WEBHOOK_SECRET debe setearse como environment variable en Vercel.
- * Sin secreto configurado, la notificación se rechaza.
- */
-function firmaValida(req: NextRequest, paymentId: string): boolean {
-  const secreto = process.env.MP_WEBHOOK_SECRET;
-  if (!secreto) {
-    return false;
-  }
-
+function firmaValida(req: NextRequest, paymentId: string, secreto: string): boolean {
   const firma = req.headers.get("x-signature") ?? "";
-  if (!firma) return false;
-
   const partes = new Map<string, string>();
   for (const seccion of firma.split(",")) {
-    const [clave, valor] = seccion.trim().split("=");
+    const [clave, valor] = seccion.split("=");
     if (clave && valor) partes.set(clave.trim(), valor.trim());
   }
 
   const ts = partes.get("ts") ?? "";
   const v1 = partes.get("v1") ?? "";
-  if (!/^(?:\d{10}|\d{13})$/.test(ts) || !v1) return false;
+  const requestId = req.headers.get("x-request-id");
+  if (!/^(?:\d{10}|\d{13})$/.test(ts) || !/^[\da-f]{64}$/i.test(v1) || !requestId) return false;
 
-  // Normalizar segundos o milisegundos solo para comprobar la ventana de cinco minutos.
-  const tsMs = ts.length === 13 ? Number(ts) : Number(ts) * 1000;
-  const skewMs = Math.abs(Date.now() - tsMs);
-  if (skewMs > 5 * 60 * 1000) {
-    return false;
-  }
+  // Una reentrega puede ser tardía. La firma identifica el recurso y la API
+  // aporta el estado vigente del pago antes de cualquier cambio idempotente.
+  const tsMs = Number(ts) * (ts.length === 10 ? 1000 : 1);
+  if (tsMs > Date.now() + 5 * 60_000) return false;
 
-  const requestId = req.headers.get("x-request-id") ?? "";
   const manifiesto = `id:${paymentId};request-id:${requestId};ts:${ts};`;
-  const esperado = crypto
-    .createHmac("sha256", secreto)
-    .update(manifiesto)
-    .digest("hex");
-
-  const bufferEsperado = Buffer.from(esperado);
-  const bufferRecibido = Buffer.from(v1);
-
-  try {
-    // timingSafeEqual solo es seguro si ambas longitudes coinciden:
-    // comparar buffers de distinta longitud lanza excepción (la atrapa el catch)
-    // o compara datos no comparables, por eso se rechaza antes de comparar.
-    if (bufferEsperado.length !== bufferRecibido.length) {
-      return false;
-    }
-    return crypto.timingSafeEqual(bufferEsperado, bufferRecibido);
-  } catch {
-    return false;
-  }
+  const esperado = createHmac("sha256", secreto).update(manifiesto).digest();
+  return timingSafeEqual(esperado, Buffer.from(v1, "hex"));
 }
 
-// Mercado Pago envía las notificaciones como POST
 export async function POST(req: NextRequest) {
+  const parametros = req.nextUrl.searchParams;
+  let tipo = parametros.get("type") ?? parametros.get("topic");
+  if (!tipo) {
+    const evento = esquemaEvento.safeParse(await req.json().catch(() => null));
+    if (!evento.success) return NextResponse.json({ error: "Notificación inválida" }, { status: 400 });
+    tipo = evento.data.type;
+  }
+  if (tipo !== "payment") return NextResponse.json({ received: true });
+
+  // Checkout Pro firma data.id de la URL. El ID del cuerpo identifica el evento
+  // en algunos formatos y nunca se usa para consultar el recurso.
+  const ids = parametros.getAll("data.id");
+  const id = esquemaIdPago.safeParse(ids.length === 1 ? ids[0] : undefined);
+  if (!id.success) return NextResponse.json({ error: "ID de pago inválido" }, { status: 400 });
+
+  const secreto = process.env.MP_WEBHOOK_SECRET;
+  if (!secreto) {
+    console.error("Mercado Pago: falta configurar la firma del webhook");
+    return NextResponse.json({ error: "Webhook no disponible" }, { status: 503 });
+  }
+  if (!firmaValida(req, id.data, secreto)) {
+    console.warn("Mercado Pago: firma de webhook inválida");
+    return NextResponse.json({ error: "Firma inválida" }, { status: 401 });
+  }
+
   try {
-    const cuerpo: unknown = await req.json();
-    const notificacion = esquemaNotificacion.safeParse(cuerpo);
-    if (!notificacion.success) {
-      return NextResponse.json({ error: "Notificación inválida" }, { status: 400 });
+    const resultado = await procesarPagoTurno(new Payment(await obtenerClienteMP()), id.data);
+    if (!resultado.ok) {
+      console.warn("Mercado Pago: pago verificado sin aplicar al turno", resultado.error);
+      return NextResponse.json({ error: "No se pudo aplicar el pago" }, { status: resultado.reintentar ? 503 : 400 });
     }
-    const body = notificacion.data;
-
-    // MP puede enviar dos tipos de notificaciones:
-    // 1. IPN clásica: { id, topic }
-    // 2. Webhooks modernos: { type, data: { id } }
-    const paymentId = body.type === "payment"
-      ? body.data?.id
-      : body.topic === "payment" ? body.id : undefined;
-
-    if (!paymentId) {
-      if (body.type === "payment" || body.topic === "payment") {
-        return NextResponse.json({ error: "ID de pago faltante" }, { status: 400 });
-      }
-      // Puede ser una notificación de otro tipo (merchant_order, etc.)
-      return NextResponse.json({ received: true }, { status: 200 });
-    }
-
-    // Rechazar notificaciones con firma inválida
-    if (!firmaValida(req, String(paymentId))) {
-      return NextResponse.json({ error: "Firma inválida" }, { status: 401 });
-    }
-
-    // Consultar los detalles del pago a la API de MP
-    const mp = await obtenerClienteMP();
-    const payment = new Payment(mp);
-    const paymentData = await payment.get({ id: paymentId });
-    const idPago = paymentData.id == null ? "" : String(paymentData.id);
-    if (!idPago || idPago !== String(paymentId)) {
-      return NextResponse.json({ error: "Pago inválido" }, { status: 400 });
-    }
-
-    const turnoId = paymentData.external_reference;
-
-    if (typeof turnoId !== "string" || !/^[\w-]{1,191}$/.test(turnoId)) {
-      return NextResponse.json({ error: "Referencia de turno inválida" }, { status: 400 });
-    }
-
-    if (paymentData.status === "approved") {
-      const resultado = await confirmarTurnoPorPago({
-        turnoId,
-        estadoPago: paymentData.status,
-        referencia: turnoId,
-        montoPago: Number(paymentData.transaction_amount ?? 0),
-        paymentId: idPago,
-        tipoPago: typeof paymentData.metadata?.tipoPago === "string" ? paymentData.metadata.tipoPago : undefined,
-      });
-      if (!resultado.ok) {
-        const mensaje = resultado.error === "El monto del pago no es válido"
-          ? "Monto no coincide con la seña/total"
-          : "No se pudo confirmar el pago";
-        return NextResponse.json({ error: mensaje }, { status: 400 });
-      }
-      return NextResponse.json({ received: true });
-    }
-
-    const turno = await prisma.turno.findUnique({
-      where: { id: turnoId },
-      select: { id: true, userId: true, barberoId: true, horarioReservado: true },
-    });
-
-    if (!turno) {
-      return NextResponse.json({ error: "Turno no encontrado" }, { status: 400 });
-    }
-
-    // Manejar los distintos estados de pago
-    switch (paymentData.status) {
-      case "pending":
-      case "in_process": {
-        // Pago en acreditación → turno sigue PENDIENTE, guarda el paymentId y el estado
-        await prisma.turno.updateMany({
-          where: {
-            id: turnoId,
-            estado: ESTADOS_TURNO[0],
-            OR: [{ mpPaymentId: null }, { mpPaymentId: idPago }],
-          },
-          data: { mpPaymentId: idPago, estadoPago: ESTADOS_PAGO[6] },
-        });
-        break;
-      }
-
-      case "rejected": {
-        // Pago rechazado → la reserva sigue disponible para reintentar el pago.
-        await prisma.turno.updateMany({
-          where: { id: turnoId, estado: ESTADOS_TURNO[0], mpPaymentId: idPago },
-          data: { estadoPago: ESTADOS_PAGO[4] },
-        });
-        break;
-      }
-
-      case "cancelled": {
-        // Un pago cancelado antes de confirmar no debe ocultar la reserva ni
-        // impedir que el cliente elija otro medio de pago.
-        await prisma.turno.updateMany({
-          where: { id: turnoId, estado: ESTADOS_TURNO[0], mpPaymentId: idPago },
-          data: { estadoPago: ESTADOS_PAGO[5] },
-        });
-        break;
-      }
-
-      case "refunded":
-      case "charged_back": {
-        // Devolución → cancelar el turno y el estado de pago
-        const resultado = await prisma.turno.updateMany({
-          where: {
-            id: turnoId,
-            mpPaymentId: idPago,
-            estado: { in: [ESTADOS_TURNO[1], ESTADOS_TURNO[2]] },
-          },
-          data: { estado: ESTADOS_TURNO[3], estadoPago: ESTADOS_PAGO[5], claveSlot: null },
-        });
-        if (resultado.count > 0) {
-          revalidarCacheTurno(
-            turno.barberoId,
-            obtenerFechaSola(turno.horarioReservado),
-            turno.userId,
-          );
-        }
-        break;
-      }
-
-      default:
-        break;
-    }
-
-    return NextResponse.json({ received: true }, { status: 200 });
+    return NextResponse.json({ received: true });
   } catch (error) {
-    console.error("Error al procesar webhook de Mercado Pago:", error instanceof Error ? error.name : "Error desconocido");
-    return NextResponse.json({ error: "No se pudo procesar la notificación" }, { status: 500 });
+    console.error("Mercado Pago: falló la consulta o persistencia del webhook",
+      error instanceof Error ? error.name : "Error desconocido");
+    return NextResponse.json({ error: "No se pudo procesar la notificación" }, { status: 503 });
   }
 }
 
-// MP también puede enviar GET para validar la URL
 export async function GET() {
-  return NextResponse.json({ status: "MP Webhook activo" }, { status: 200 });
+  return NextResponse.json({ status: "MP Webhook activo" });
 }

@@ -8,12 +8,9 @@ import { INCLUDE_TURNO_CON_DETALLE } from "@/lib/turno-con-detalle";
 import { revalidarCacheTurno } from "@/lib/revalidar/revalidar-cache-turno";
 import { obtenerFechaSola } from "@/lib/utils/obtener-fecha-sola";
 
-export type ResultadoConfirmacionPago = {
-  ok: boolean;
-  yaConfirmado?: boolean;
-  turnoId?: string;
-  error?: string;
-};
+export type ResultadoConfirmacionPago =
+  | { ok: true; turnoId: string; yaConfirmado?: true }
+  | { ok: false; error: string; reintentar?: boolean };
 
 /**
  * Helper transversal que valida un pago de Mercado Pago y confirma el turno
@@ -60,6 +57,11 @@ export async function confirmarTurnoPorPago(args: {
     return { ok: true, yaConfirmado: true, turnoId: turno.id };
   }
 
+  if ((turno.metodoPago === "TRANSFERENCIA" && !turno.mpPreferenceId) ||
+      (turno.mpPaymentId === args.paymentId && turno.estadoPago === "CANCELADO")) {
+    return { ok: false, error: "El pago no coincide con el estado actual del turno" };
+  }
+
   const claveSlot = `${turno.barberoId}|${turno.horarioReservado.toISOString()}`;
   if (turno.claveSlot !== claveSlot) {
     return { ok: false, error: "El turno ya no tiene un horario reservado" };
@@ -77,6 +79,9 @@ export async function confirmarTurnoPorPago(args: {
       id: turno.id,
       estado: ESTADOS_TURNO[0],
       claveSlot,
+      metodoPago: turno.metodoPago,
+      estadoPago: turno.estadoPago,
+      mpPaymentId: turno.mpPaymentId,
       tipoPago: turno.tipoPago,
       precioCongelado: turno.precioCongelado,
       seniaCongelada: turno.seniaCongelada,
@@ -92,7 +97,11 @@ export async function confirmarTurnoPorPago(args: {
       turnoActual.mpPaymentId === args.paymentId && turnoActual.metodoPago === "MERCADO_PAGO") {
       return { ok: true, yaConfirmado: true, turnoId: turno.id };
     }
-    return { ok: false, error: "El turno ya no admite pagos" };
+    return {
+      ok: false,
+      error: "El turno cambió durante la confirmación",
+      reintentar: turnoActual?.estado === ESTADOS_TURNO[0],
+    };
   }
 
   // Solo la transición que confirma la fila programa los avisos.

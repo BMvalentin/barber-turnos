@@ -1,15 +1,17 @@
-import { ArrowRight, Calendar, CheckCircle2, Clock, RefreshCw, XCircle } from "lucide-react";
+import { ArrowRight, Calendar, CheckCircle2, Clock, XCircle } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { consultarPagoRetorno } from "@/lib/mercadopago/consultar-pago-retorno";
 import { obtenerConfigCacheada } from "@/lib/obtener-config-cacheada";
 import { requerirSesion } from "@/lib/seguridad/requerir-sesion";
+import ActualizarEstadoPago from "./ActualizarEstadoPago";
 import AvisoEstadoPago from "./AvisoEstadoPago";
 import RedireccionWhatsApp from "./RedireccionWhatsApp";
 import { CLASE_ACCION_PRINCIPAL, CLASE_ACCION_SECUNDARIA, CLASE_ICONO_ESTADO, CLASE_VISTA_PAGO } from "./estilos-estado-pago";
 
 interface PropiedadesVistaEstadoPago {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
+  retorno?: "success" | "pending";
 }
 
 const ESTADOS = {
@@ -42,13 +44,18 @@ function esIdPago(valor: string | string[] | undefined): valor is string {
   return typeof valor === "string" && /^\d{1,32}$/.test(valor);
 }
 
-export default async function VistaEstadoPago({ searchParams }: PropiedadesVistaEstadoPago) {
-  const session = await requerirSesion();
-  if (!session?.user) redirect("/login");
-
+export default async function VistaEstadoPago({ searchParams, retorno }: PropiedadesVistaEstadoPago) {
   const { turnoId, payment_id, collection_id } = await searchParams;
   if (typeof turnoId !== "string" || !/^[\w-]{1,191}$/.test(turnoId)) return <AvisoEstadoPago />;
   const paymentId = esIdPago(payment_id) ? payment_id : esIdPago(collection_id) ? collection_id : undefined;
+  const session = await requerirSesion();
+  if (!session?.user) {
+    const parametros = new URLSearchParams({ turnoId });
+    if (paymentId) parametros.set("payment_id", paymentId);
+    const destino = `/pago/${retorno ?? "status"}?${parametros}`;
+    redirect(`/login?callbackUrl=${encodeURIComponent(destino)}`);
+  }
+
   const estado = await consultarPagoRetorno(turnoId, paymentId);
   if (!estado) return <AvisoEstadoPago />;
 
@@ -58,9 +65,6 @@ export default async function VistaEstadoPago({ searchParams }: PropiedadesVista
     : ESTADOS[estado.tipo].titulo;
   const { descripcion, color, icono: Icono } = ESTADOS[estado.tipo];
   const whatsapp = datos ? (await obtenerConfigCacheada())?.whatsapp : null;
-  const enlaceActualizacion = new URLSearchParams({ turnoId });
-  if (paymentId) enlaceActualizacion.set("payment_id", paymentId);
-
   return (
     <main className={CLASE_VISTA_PAGO}>
       <div className="w-full max-w-md space-y-5 text-center">
@@ -109,10 +113,7 @@ export default async function VistaEstadoPago({ searchParams }: PropiedadesVista
             Ver mis turnos
           </Link>
           {estado.tipo === "revision" || estado.tipo === "pendiente" ? (
-            <a href={`?${enlaceActualizacion}`} className={CLASE_ACCION_SECUNDARIA}>
-              <RefreshCw aria-hidden="true" className="size-4" />
-              Actualizar estado
-            </a>
+            <ActualizarEstadoPago turnoId={turnoId} paymentId={paymentId} automatico={Boolean(retorno)} />
           ) : (
             <Link href="/" className={CLASE_ACCION_SECUNDARIA}>
               Volver al inicio

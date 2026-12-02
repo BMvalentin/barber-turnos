@@ -50,12 +50,14 @@ En la aplicación de MP hay un campo **"Redirect URI"** (o **"URI de redirecció
 ```env
 MP_CLIENT_ID="TU_MP_CLIENT_ID"
 MP_CLIENT_SECRET="TU_MP_CLIENT_SECRET"
+MP_WEBHOOK_SECRET="TU_FIRMA_WEBHOOK"
 MP_AUTH_BASE_URL="https://auth.mercadopago.com.ar"   # opcional
 # MP_ACCESS_TOKEN="APP_USR-..."                        # legacy / opcional
 # MP_PUBLIC_KEY="APP_USR-..."                          # legacy / opcional
 ```
 
 - `MP_AUTH_BASE_URL`: URL base de autorización. Por defecto es `https://auth.mercadopago.com.ar` (Argentina). Se puede cambiar para otros países.
+- `MP_WEBHOOK_SECRET`: firma de la sección **Webhooks** de la misma aplicación de Mercado Pago. Configurarla como secreto de servidor en el entorno **Production** de Vercel y volver a desplegar.
 - `MP_ACCESS_TOKEN` y `MP_PUBLIC_KEY`: **legacy / opcionales**. No se usan directamente en el código actual; los tokens reales se guardan en la base de datos tras el OAuth (ver sección 6).
 
 ---
@@ -97,3 +99,12 @@ Con credenciales de prueba se pueden usar las tarjetas de prueba de Mercado Pago
 - Tarjetas de prueba: <https://www.mercadopago.com.ar/developers/es/docs/checkout-api/additional-content/your-integrations/test/cards>
 
 El proyecto incluye una ruta de pruebas en `/test-mp` (solo desarrollo).
+
+## 8. Recepción y conciliación en Vercel
+
+1. En Mercado Pago → **Tus integraciones** → **Webhooks**, habilitar **Pagos** para la aplicación de Checkout Pro con Preferencias. Configurar `https://<dominio-de-produccion>/api/mercadopago/webhook` como destino en producción. Usar el dominio HTTPS definitivo, sin redirecciones, y verificar que **Deployment Protection** permita que Mercado Pago llegue al endpoint. Las preferencias nuevas toman el dominio de `NEXT_PUBLIC_APP_URL` en producción.
+2. Probar desde el panel de Webhooks con un pago de la cuenta conectada. El endpoint acepta las notificaciones firmadas con `data.id` en la URL y consulta el pago en la API antes de cambiar su estado. Un `401` indica firma inválida, un `400` indica datos incompatibles con el flujo y un `503` indica que la configuración o una dependencia impidió completar la verificación. En Vercel, consultar los logs de `/api/mercadopago/webhook` y cotejar hora y código HTTP con la entrega en Mercado Pago.
+3. El retorno de Checkout y «Actualizar estado» también concilian el pago para el titular del turno o un administrador. El cron de expiración de `vercel.json` busca pagos asociados a los turnos pendientes antes de liberar sus horarios. Se ejecuta diariamente en producción con `CRON_SECRET` y conserva los turnos que no pudo verificar. Vercel no reintenta un cron fallido.
+4. Para una incidencia previa, verificar primero si el turno conserva su horario. Si el turno ya fue cancelado, cotejar el cobro y la disponibilidad con el cliente. Una acreditación tardía no vuelve a ocupar un horario liberado.
+
+[Notificaciones de Checkout Pro](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/payment-notifications) · [Protección de despliegues](https://vercel.com/docs/deployment-protection) · [Cron en Vercel](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs)
