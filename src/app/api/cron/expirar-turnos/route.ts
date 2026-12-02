@@ -4,14 +4,15 @@ import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { revalidateTag } from "next/cache";
+import { conciliarTurnosVencidos } from "@/lib/mercadopago/conciliar-turnos-vencidos";
 import {
-  ESTADOS_PAGO,
   ESTADOS_PAGO_EXPIRABLES,
   ESTADOS_TURNO,
   EXPIRACION_TURNO_PENDIENTE_MS,
 } from "@/lib/constants";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 function obtenerSecretoRecibido(req: NextRequest): string {
   const autorizacion = req.headers.get("authorization") ?? "";
@@ -39,6 +40,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    const inicio = Date.now();
     // Limpiar locks de slots expirados
     await prisma.slotLock.deleteMany({
       where: { expiresAt: { lt: new Date() } },
@@ -46,10 +48,9 @@ export async function GET(req: NextRequest) {
 
     // Límite: reservas temporales sin pago creadas hace más de la ventana de expiración.
     // (Se alinea con la vigencia de la preferencia de Mercado Pago.)
-    const limite = new Date(Date.now() - EXPIRACION_TURNO_PENDIENTE_MS);
+    const limite = new Date(inicio - EXPIRACION_TURNO_PENDIENTE_MS);
 
-    // Se excluye EN_ACREDITACION: un pago en proceso no debe cancelarse.
-    // updateMany evita materializar IDs vencidos y mantiene la operación acotada.
+    // Los turnos con un checkout registrado requieren una consulta a Mercado Pago.
     const resultado = await prisma.turno.updateMany({
       where: {
         estado: ESTADOS_TURNO[0],
@@ -57,29 +58,40 @@ export async function GET(req: NextRequest) {
         createdAt: {
           lte: limite,
         },
+        mpPreferenceId: null,
+        mpPaymentId: null,
       },
       data: {
         estado: ESTADOS_TURNO[3],
-        estadoPago: ESTADOS_PAGO[4],
+        estadoPago: "RECHAZADO",
         claveSlot: null,
       },
     });
     if (resultado.count > 0) revalidateTag("turnos-global");
 
-    console.log(
-      `[CRON] Turnos cancelados automáticamente: ${resultado.count}`
-    );
+    // El margen adicional cubre demoras de indexación al vencer una preferencia.
+    const limiteCheckout = new Date(limite.getTime() - 5 * 60_000);
+    const conciliacion = await conciliarTurnosVencidos(limiteCheckout, inicio + 35_000);
+    const expirados = resultado.count + conciliacion.expirados;
+    const ok = conciliacion.completo && conciliacion.fallos === 0;
+    if (!ok) {
+      console.warn("[CRON] Conciliación de Mercado Pago incompleta", {
+        fallos: conciliacion.fallos,
+        recorridoCompleto: conciliacion.completo,
+      });
+    }
 
     return NextResponse.json({
-      ok: true,
-      mensaje: `Se cancelaron ${resultado.count} turno(s) pendientes`,
-      expirados: resultado.count,
+      ok,
+      mensaje: `Se cancelaron ${expirados} turno(s) pendientes`,
+      expirados,
+      fallosConciliacion: conciliacion.fallos,
       ejecutadoEn: new Date().toISOString(),
-    });
+    }, { status: ok ? 200 : 503 });
   } catch (error) {
     console.error(
       "[CRON] Error:",
-      error instanceof Error ? error.message : "Error desconocido"
+      error instanceof Error ? error.name : "Error desconocido"
     );
 
     return NextResponse.json(
