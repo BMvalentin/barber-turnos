@@ -40,6 +40,14 @@ function ContenidoPagoFallido() {
         <div className="flex flex-col gap-3">
           {turnoId && (
             <Link
+              href={`/pago/status?turnoId=${encodeURIComponent(turnoId)}`}
+              className={CLASE_ACCION_SECUNDARIA}
+            >
+              Verificar el estado del pago
+            </Link>
+          )}
+          {turnoId && (
+            <Link
               href="/dashboard?tab=turnos"
               className={CLASE_ACCION_PRINCIPAL}
             >

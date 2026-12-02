@@ -5,12 +5,16 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import PagoStatusPage from "@/app/pago/status/page";
 import PagoSuccessPage from "@/app/pago/success/page";
+import { confirmarPagoTurno } from "@/actions/mercadopago/confirmar-pago.actions";
+import { crearPreferenciaPago } from "@/actions/mercadopago/crear-preferencia.actions";
 import { POST } from "./route";
 
 const dobles = vi.hoisted(() => ({
   after: vi.fn<(tarea: () => Promise<void>) => void>(),
   buscarTurno: vi.fn(),
   buscarPago: vi.fn(),
+  buscarPagos: vi.fn(),
+  crearPreferencia: vi.fn(),
   actualizarTurno: vi.fn(),
   enviarAlCliente: vi.fn(),
   enviarAlBarbero: vi.fn(),
@@ -24,8 +28,13 @@ vi.mock("next/server", async (importOriginal) => ({
   ...await importOriginal<typeof import("next/server")>(),
   after: dobles.after,
 }));
-vi.mock("mercadopago", () => ({ Payment: class { get = dobles.buscarPago; } }));
-vi.mock("@/lib/mercadopago/obtener-cliente", () => ({ obtenerClienteMP: vi.fn() }));
+vi.mock("mercadopago", () => ({
+  Payment: class { get = dobles.buscarPago; search = dobles.buscarPagos; },
+  Preference: class { create = dobles.crearPreferencia; },
+}));
+vi.mock("@/lib/mercadopago/obtener-cliente", () => ({
+  obtenerClienteMP: async () => ({ accessToken: "TEST-sintetico" }),
+}));
 vi.mock("@/lib/prisma", () => ({
   prisma: { turno: { findUnique: dobles.buscarTurno, updateMany: dobles.actualizarTurno } },
 }));
@@ -38,7 +47,10 @@ vi.mock("@/lib/seguridad/requerir-propietario", () => ({ requerirPropietarioOAdm
 vi.mock("@/lib/obtener-config-cacheada", () => ({ obtenerConfigCacheada: vi.fn() }));
 
 const secreto = "secreto-sintetico";
-const pago = { id: 123, status: "approved", external_reference: "turno-1", transaction_amount: 200, metadata: { tipoPago: "SEÑA" } };
+const pago = {
+  id: 123, status: "approved", currency_id: "ARS", external_reference: "turno-1",
+  transaction_amount: 200, metadata: { tipo_pago: "SEÑA" },
+};
 const horarioReservado = new Date("2099-03-20T14:00:00.000Z");
 const turnoInicial = {
   id: pago.external_reference,
@@ -49,10 +61,15 @@ const turnoInicial = {
   tipoPago: "SEÑA",
   metodoPago: "MERCADO_PAGO",
   mpPaymentId: null as string | null,
+  mpPreferenceId: "preferencia-test",
+  updatedAt: new Date("2026-04-01T17:00:00Z"),
   claveSlot: `barbero-1|${horarioReservado.toISOString()}` as string | null,
   horarioReservado,
   precioCongelado: 1000,
   seniaCongelada: 200,
+  user: { name: "Cliente de prueba" },
+  servicio: { nombre: "Corte" },
+  barbero: { nombre: "Barbero de prueba" },
 };
 const sesion = { user: { id: turnoInicial.userId } };
 type Turno = typeof turnoInicial;
@@ -63,16 +80,28 @@ function diferir<T>() {
   return { promesa, resolver };
 }
 
-function notificacion({ segundos = false, firmaInvalida = false, id = pago.id } = {}) {
+function notificacion({
+  segundos = false, firmaInvalida = false, id = pago.id, idEnCuerpo = id,
+  demoraMs = 0, conCuerpo = true, idEnUrl = id,
+}: {
+  segundos?: boolean;
+  firmaInvalida?: boolean;
+  id?: number;
+  idEnCuerpo?: number;
+  demoraMs?: number;
+  conCuerpo?: boolean;
+  idEnUrl?: number;
+} = {}) {
   const requestId = "notificacion-prueba";
-  const ts = String(segundos ? Math.floor(Date.now() / 1000) : Date.now());
+  const ahora = Date.now() - demoraMs;
+  const ts = String(segundos ? Math.floor(ahora / 1000) : ahora);
   const firma = createHmac("sha256", firmaInvalida ? "distinto" : secreto)
     .update(`id:${id};request-id:${requestId};ts:${ts};`)
     .digest("hex");
-  return new NextRequest(`http://localhost/api/mercadopago/webhook?data.id=${id}&type=payment`, {
+  return new NextRequest(`http://localhost/api/mercadopago/webhook?data.id=${idEnUrl}&type=payment`, {
     method: "POST",
     headers: { "x-signature": `ts=${ts},v1=${firma}`, "x-request-id": requestId, "content-type": "application/json" },
-    body: JSON.stringify({ type: "payment", data: { id: String(id) }, id: 1 }),
+    body: conCuerpo ? JSON.stringify({ type: "payment", data: { id: String(idEnCuerpo) }, id: 1 }) : undefined,
   });
 }
 
@@ -126,7 +155,8 @@ describe("retorno y webhook de Mercado Pago", () => {
     try {
       expect(renderToStaticMarkup(await PagoSuccessPage(retorno()))).toContain("Pago en revisión");
       expect(renderToStaticMarkup(await PagoStatusPage(retorno()))).toContain("Actualizar estado");
-      expect(dobles.buscarPago.mock.calls).toEqual([[{ id: String(pago.id) }]]);
+      expect(dobles.buscarPago).toHaveBeenCalledTimes(1);
+      expect(dobles.buscarPago).toHaveBeenCalledWith(expect.objectContaining({ id: String(pago.id) }));
       expect(dobles.actualizarTurno).not.toHaveBeenCalled();
     } finally {
       consulta.resolver(pago);
@@ -192,9 +222,11 @@ describe("retorno y webhook de Mercado Pago", () => {
   });
 
   it("rechaza una notificación sin firma válida y oculta el turno a otra cuenta", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     expect((await POST(notificacion({ firmaInvalida: true }))).status).toBe(401);
     dobles.propietarioOAdmin.mockResolvedValue(null);
     expect(renderToStaticMarkup(await PagoSuccessPage(retorno()))).toContain("Error en la solicitud");
+    await expect(confirmarPagoTurno(turno.id, String(pago.id))).resolves.toMatchObject({ success: false });
     expect(dobles.buscarPago).not.toHaveBeenCalled();
     expect(dobles.actualizarTurno).not.toHaveBeenCalled();
     expect(dobles.after).not.toHaveBeenCalled();
@@ -202,16 +234,76 @@ describe("retorno y webhook de Mercado Pago", () => {
 
   it("verifica el monto de Mercado Pago y admite reintentos ante un fallo de la API", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     dobles.buscarPago.mockResolvedValueOnce({ ...pago, transaction_amount: 100 });
     dobles.buscarPago.mockRejectedValueOnce(new Error("API fuera de servicio"));
 
     expect((await POST(notificacion())).status).toBe(400);
-    expect((await POST(notificacion())).status).toBe(500);
+    expect((await POST(notificacion())).status).toBe(503);
     expect(turno.estado).toBe("PENDIENTE");
     expect(dobles.after).not.toHaveBeenCalled();
 
     expect((await POST(notificacion())).status).toBe(200);
     expect(turno.estado).toBe("CONFIRMADO");
     expect(dobles.after).toHaveBeenCalledTimes(1);
+  });
+
+  it("usa el ID firmado de la URL y admite una reentrega tardía sin cuerpo", async () => {
+    expect((await POST(notificacion({ idEnCuerpo: 456 }))).status).toBe(200);
+    expect((await POST(notificacion({ conCuerpo: false, demoraMs: 15 * 60_000 }))).status).toBe(200);
+    expect(dobles.buscarPago.mock.calls.map(([consulta]) => consulta.id)).toEqual(["123", "123"]);
+    expect(dobles.after).toHaveBeenCalledTimes(1);
+  });
+
+  it("rechaza un ID en la URL que no coincide con la firma", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect((await POST(notificacion({ idEnUrl: 456 }))).status).toBe(401);
+    expect(dobles.buscarPago).not.toHaveBeenCalled();
+  });
+
+  it("recupera por referencia una seña aprobada cuando no llegó el webhook", async () => {
+    // El último checkout era por el total. Mercado Pago aprobó la seña anterior.
+    turno.tipoPago = "TOTAL";
+    dobles.buscarPagos.mockResolvedValue({ paging: { total: 1 }, results: [pago] });
+    expect(await confirmarPagoTurno(turno.id)).toMatchObject({ success: true });
+    expect(dobles.buscarPagos).toHaveBeenCalledWith(expect.objectContaining({
+      options: expect.objectContaining({ external_reference: turno.id }),
+    }));
+    expect(turno).toMatchObject({ estado: "CONFIRMADO", estadoPago: "SEÑADO", tipoPago: "SEÑA" });
+    expect(dobles.after).toHaveBeenCalledTimes(1);
+  });
+
+  it("permite verificar el retorno con el ID y rechaza un pago de otra reserva", async () => {
+    dobles.buscarPago.mockResolvedValueOnce({ ...pago, external_reference: "otro-turno" });
+    await expect(confirmarPagoTurno(turno.id, String(pago.id))).resolves.toMatchObject({ success: false });
+    expect(dobles.actualizarTurno).not.toHaveBeenCalled();
+    await expect(confirmarPagoTurno(turno.id, String(pago.id))).resolves.toMatchObject({ success: true });
+    expect(dobles.buscarPagos).not.toHaveBeenCalled();
+    expect(turno.estado).toBe("CONFIRMADO");
+  });
+
+  it("libera el estado de acreditación cuando Mercado Pago informa canceled", async () => {
+    dobles.buscarPago.mockResolvedValueOnce({ ...pago, status: "pending" });
+    await POST(notificacion());
+    dobles.buscarPago.mockResolvedValueOnce({ ...pago, status: "canceled" });
+    await POST(notificacion());
+    expect(turno).toMatchObject({ estado: "PENDIENTE", estadoPago: "CANCELADO" });
+  });
+
+  it("concilia una seña existente al intentar abrir otro checkout", async () => {
+    dobles.buscarPagos.mockResolvedValue({ paging: { total: 1 }, results: [pago] });
+    expect(await crearPreferenciaPago(turno.id, "SEÑA")).toMatchObject({ success: false });
+    expect(dobles.crearPreferencia).not.toHaveBeenCalled();
+    expect(turno.estado).toBe("CONFIRMADO");
+  });
+
+  it("persiste el checkout solo si la reserva sigue igual tras crear la preferencia", async () => {
+    dobles.buscarPagos.mockResolvedValue({ paging: { total: 0 }, results: [] });
+    dobles.crearPreferencia.mockResolvedValue({ id: "preferencia-2", init_point: "https://www.mercadopago.com.ar/checkout" });
+    dobles.actualizarTurno.mockResolvedValueOnce({ count: 0 });
+    expect(await crearPreferenciaPago(turno.id, "SEÑA")).toMatchObject({ success: false });
+    expect(dobles.actualizarTurno).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ updatedAt: turno.updatedAt, claveSlot: turno.claveSlot, estado: "PENDIENTE" }),
+    }));
   });
 });

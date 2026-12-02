@@ -1,11 +1,12 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { Preference } from "mercadopago";
+import { Payment, Preference } from "mercadopago";
 import { obtenerClienteMP } from "@/lib/mercadopago/obtener-cliente";
-import { obtenerConfiguracionMP } from "@/lib/mercadopago/obtener-config";
+import { obtenerUrlApp } from "@/lib/obtener-url-app";
 import { obtenerUrlCheckout } from "@/lib/mercadopago/url-checkout";
 import { construirPreferenciaPago } from "@/lib/mercadopago/construir-preferencia-pago";
+import { buscarPagoDelTurno, esquemaIdTurno, procesarPagoTurno } from "@/lib/mercadopago/procesar-pago-turno";
 import { requerirPropietarioOAdmin } from "@/lib/seguridad/requerir-propietario";
 import {
   ESTADOS_TURNO,
@@ -21,7 +22,7 @@ export async function crearPreferenciaPago(
   tipoPago: TipoPago,
 ): Promise<ActionState<DatosPreferenciaPago>> {
   try {
-    if (!turnoId || !TIPOS_PAGO.includes(tipoPago)) {
+    if (!esquemaIdTurno.safeParse(turnoId).success || !TIPOS_PAGO.includes(tipoPago)) {
       return { success: false, error: "Datos de pago inválidos" };
     }
 
@@ -46,35 +47,58 @@ export async function crearPreferenciaPago(
     if (!pagoReintentable) {
       return { success: false, error: "Este turno ya no admite más pagos" };
     }
-    if (turno.estado === ESTADOS_TURNO[1]) return { success: false, error: "Este turno ya fue pagado" };
-    if (turno.estado === ESTADOS_TURNO[3]) return { success: false, error: "Este turno está cancelado" };
+    if (turno.estado !== ESTADOS_TURNO[0] || !turno.claveSlot) {
+      return { success: false, error: "Este turno ya no está disponible para pagar" };
+    }
 
     const esTotal = tipoPago === TIPOS_PAGO[1];
     const monto = esTotal ? Number(turno.precioCongelado) : Number(turno.seniaCongelada);
-    if (monto <= 0) {
+    if (!Number.isFinite(monto) || monto <= 0) {
       return {
         success: false,
         error: esTotal ? "No se pudo calcular el monto total del turno" : "Este servicio no requiere seña",
       };
     }
 
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL!;
+    const baseUrl = new URL(obtenerUrlApp()).origin;
     const isProduction = process.env.NODE_ENV === "production";
     const mp = await obtenerClienteMP();
+    if (turno.mpPreferenceId || turno.mpPaymentId) {
+      const payment = new Payment(mp);
+      const idPago = await buscarPagoDelTurno(payment, turno.id);
+      if (idPago) {
+        await procesarPagoTurno(payment, idPago, turno.id);
+        return { success: false, error: "Mercado Pago encontró un intento anterior. Revisá el estado del turno." };
+      }
+    }
+
     const preference = new Preference(mp);
 
     const body = construirPreferenciaPago(turno, tipoPago, monto, baseUrl, isProduction);
     const response = await preference.create({ body });
     if (!response.id) return { success: false, error: "No se pudo crear la preferencia de pago" };
+    const checkout = obtenerUrlCheckout(response, mp.accessToken);
+    if (!checkout.url) return { success: false, error: "Mercado Pago no devolvió una URL de pago" };
 
-    // Guardar el preference ID y el tipo de pago en el turno para tracking
-    await prisma.turno.update({
-      where: { id: turnoId },
-      data: { mpPreferenceId: response.id, tipoPago, metodoPago: "MERCADO_PAGO" },
+    // El turno pudo cambiar mientras Mercado Pago preparaba el checkout.
+    const guardado = await prisma.turno.updateMany({
+      where: {
+        id: turnoId,
+        estado: ESTADOS_TURNO[0],
+        estadoPago: turno.estadoPago,
+        claveSlot: turno.claveSlot,
+        updatedAt: turno.updatedAt,
+        mpPreferenceId: turno.mpPreferenceId,
+      },
+      data: {
+        mpPreferenceId: response.id,
+        mpPaymentId: null,
+        tipoPago,
+        metodoPago: "MERCADO_PAGO",
+        estadoPago: "PENDIENTE",
+      },
     });
-
-    const configuracion = await obtenerConfiguracionMP();
-    const checkout = obtenerUrlCheckout(response, configuracion?.accessToken ?? "");
+    if (guardado.count === 0) return { success: false, error: "El turno cambió. Volvé a revisar su estado." };
 
     return {
       success: true,
@@ -88,7 +112,7 @@ export async function crearPreferenciaPago(
       },
     };
   } catch (error) {
-    console.error("Error creando preferencia de pago:", error instanceof Error ? error.message : String(error));
+    console.error("Error creando preferencia de pago:", error instanceof Error ? error.name : "Error desconocido");
     return { success: false, error: "No se pudo procesar el pago. Intentalo de nuevo." };
   }
 }

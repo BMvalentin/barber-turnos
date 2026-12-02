@@ -34,7 +34,7 @@ AUTH_SECRET="TU_AUTH_SECRET_AQUI"
 
 ## 2. CRON_SECRET
 
-**CRON_SECRET** protege el endpoint `/api/cron/expirar-turnos`, que expira los turnos **PENDIENTES** con seña congelada tras **5 minutos** sin confirmar el pago.
+**CRON_SECRET** protege el endpoint `/api/cron/expirar-turnos`, que revisa reservas pendientes a partir de los 30 minutos. Si hubo un checkout, consulta a Mercado Pago antes de liberar el horario.
 
 ### Cómo generarlo
 
@@ -50,14 +50,7 @@ CRON_SECRET="TU_CRON_SECRET"
 
 ### Configuración en Vercel
 
-1. Ir al Dashboard del proyecto → **Settings** → **Cron Jobs** (link: <https://vercel.com/docs/cron-jobs>).
-2. Crear un job apuntando a:
-   ```
-   https://TU_APP.vercel.app/api/cron/expirar-turnos
-   ```
-3. Elegir una **frecuencia**, por ejemplo cada 1 minuto (`*/1 * * * *`).
-
-> **DETALLE TÉCNICO:** Vercel inyecta el header `x-vercel-cron: 1` automáticamente en producción, y es lo que la ruta valida: el código actual solo exige ese header cuando `NODE_ENV=production`. Por eso `CRON_SECRET` queda como valor opcional/respaldo según `AGENTS.md`, pero **conviene tenerlo definido** como medida extra de seguridad.
+El cron está declarado en `vercel.json` y Vercel lo programa con el despliegue de producción. Definir `CRON_SECRET` para ese entorno. Vercel envía automáticamente el valor mediante `Authorization: Bearer` y la ruta lo exige. El cron está configurado para una ejecución diaria. [Cron en Vercel](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs)
 
 ---
 
@@ -160,7 +153,7 @@ envío falla silenciosamente (`enviarCorreo` devuelve `success: false`).
 | Variable | Para qué sirve | Valor de ejemplo | Obligatoria |
 | --- | --- | --- | --- |
 | `AUTH_SECRET` | Firma las sesiones JWT de Auth.js | `TU_AUTH_SECRET_AQUI` | **Sí** (en producción falla sin ella) |
-| `CRON_SECRET` | Respaldo de seguridad del cron de expiración de turnos | `TU_CRON_SECRET` | No (el cron valida el header `x-vercel-cron`) |
+| `CRON_SECRET` | Autentica el cron de expiración de turnos | `TU_CRON_SECRET` | Sí, en producción |
 | `AUTH_TRUST_HOST` | Hace que Auth.js confíe en el host en desarrollo | `true` | Solo en desarrollo local |
 | `NEXT_PUBLIC_APP_URL` | URL base de la app (correos, redirects y back_urls de Mercado Pago). Obligatoria y HTTPS en Producción | `http://localhost:3000` (dev) / `https://TU_APP.vercel.app` (prod) | **Sí** |
 | `VERCEL_URL` | URL del deployment inyectada por Vercel en runtime; en Preview es la URL base de los correos | `proyecto-git-rama.vercel.app` | No (la inyecta Vercel) |

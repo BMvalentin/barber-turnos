@@ -1,4 +1,4 @@
-import { ZONA_HORARIA, TIPOS_PAGO } from "@/lib/constants";
+import { ZONA_HORARIA, TIPOS_PAGO, EXPIRACION_TURNO_PENDIENTE_MS } from "@/lib/constants";
 import type { TipoPago } from "@/types/mercadopago";
 
 /* Datos mínimos del turno para construir la preferencia de Mercado Pago. */
@@ -56,6 +56,7 @@ export function construirPreferenciaPago(
     minute: "2-digit",
   });
 
+  const inicio = Date.now();
   return {
     items: [
       {
@@ -85,7 +86,7 @@ export function construirPreferenciaPago(
     external_reference: turno.id,
     metadata: { tipoPago, turnoId: turno.id },
     expires: true,
-    expiration_date_from: new Date().toISOString(),
-    expiration_date_to: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+    expiration_date_from: new Date(inicio).toISOString(),
+    expiration_date_to: new Date(inicio + EXPIRACION_TURNO_PENDIENTE_MS).toISOString(),
   };
 }

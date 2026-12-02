@@ -8,7 +8,7 @@ export async function obtenerConfiguracionMP() {
       where: { id: ID_CONFIGURACION_MP },
     });
   } catch (error) {
-    console.error("Error al leer configuración de MP desde la DB:", error);
+    console.error("Error al leer la conexión de Mercado Pago:", error instanceof Error ? error.name : "Error desconocido");
     return null;
   }
 }
