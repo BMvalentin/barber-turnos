@@ -1,5 +1,6 @@
 "use server";
 
+import { ModuloNoDisponibleError, requerirModulo } from "@/lib/modulos/consultas";
 import { prisma } from "@/lib/prisma";
 import { Payment, Preference } from "mercadopago";
 import { obtenerClienteMP } from "@/lib/mercadopago/obtener-cliente";
@@ -60,6 +61,7 @@ export async function crearPreferenciaPago(
       };
     }
 
+    await requerirModulo("COBROS_ONLINE");
     const baseUrl = new URL(obtenerUrlApp()).origin;
     const isProduction = process.env.NODE_ENV === "production";
     const mp = await obtenerClienteMP();
@@ -72,46 +74,50 @@ export async function crearPreferenciaPago(
       }
     }
 
-    const preference = new Preference(mp);
+    return await prisma.$transaction(async (tx) => {
+      await requerirModulo("COBROS_ONLINE", tx);
+      const preference = new Preference(mp);
 
-    const body = construirPreferenciaPago(turno, tipoPago, monto, baseUrl, isProduction);
-    const response = await preference.create({ body });
-    if (!response.id) return { success: false, error: "No se pudo crear la preferencia de pago" };
-    const checkout = obtenerUrlCheckout(response, mp.accessToken);
-    if (!checkout.url) return { success: false, error: "Mercado Pago no devolvió una URL de pago" };
+      const body = construirPreferenciaPago(turno, tipoPago, monto, baseUrl, isProduction);
+      const response = await preference.create({ body });
+      if (!response.id) return { success: false, error: "No se pudo crear la preferencia de pago" };
+      const checkout = obtenerUrlCheckout(response, mp.accessToken);
+      if (!checkout.url) return { success: false, error: "Mercado Pago no devolvió una URL de pago" };
 
-    // El turno pudo cambiar mientras Mercado Pago preparaba el checkout.
-    const guardado = await prisma.turno.updateMany({
-      where: {
-        id: turnoId,
-        estado: ESTADOS_TURNO[0],
-        estadoPago: turno.estadoPago,
-        claveSlot: turno.claveSlot,
-        updatedAt: turno.updatedAt,
-        mpPreferenceId: turno.mpPreferenceId,
-      },
-      data: {
-        mpPreferenceId: response.id,
-        mpPaymentId: null,
-        tipoPago,
-        metodoPago: "MERCADO_PAGO",
-        estadoPago: "PENDIENTE",
-      },
-    });
-    if (guardado.count === 0) return { success: false, error: "El turno cambió. Volvé a revisar su estado." };
+      // El turno pudo cambiar mientras Mercado Pago preparaba el checkout.
+      const guardado = await tx.turno.updateMany({
+        where: {
+          id: turnoId,
+          estado: ESTADOS_TURNO[0],
+          estadoPago: turno.estadoPago,
+          claveSlot: turno.claveSlot,
+          updatedAt: turno.updatedAt,
+          mpPreferenceId: turno.mpPreferenceId,
+        },
+        data: {
+          mpPreferenceId: response.id,
+          mpPaymentId: null,
+          tipoPago,
+          metodoPago: "MERCADO_PAGO",
+          estadoPago: "PENDIENTE",
+        },
+      });
+      if (guardado.count === 0) return { success: false, error: "El turno cambió. Volvé a revisar su estado." };
 
-    return {
-      success: true,
-      data: {
-        preferenceId: response.id,
-        checkoutUrl: checkout.url,
-        initPoint: response.init_point,
-        sandboxInitPoint: response.sandbox_init_point,
-        tipoPago,
-        montoSolicitado: monto,
-      },
-    };
+      return {
+        success: true,
+        data: {
+          preferenceId: response.id,
+          checkoutUrl: checkout.url,
+          initPoint: response.init_point,
+          sandboxInitPoint: response.sandbox_init_point,
+          tipoPago,
+          montoSolicitado: monto,
+        },
+      };
+    }, { timeout: 15000 });
   } catch (error) {
+    if (error instanceof ModuloNoDisponibleError) return { success: false, error: "Los cobros online están deshabilitados." };
     console.error("Error creando preferencia de pago:", error instanceof Error ? error.name : "Error desconocido");
     return { success: false, error: "No se pudo procesar el pago. Intentalo de nuevo." };
   }

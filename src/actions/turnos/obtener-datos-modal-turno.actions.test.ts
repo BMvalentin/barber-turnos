@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   clientes: vi.fn(),
 }));
 
+vi.mock("@/lib/modulos/consultas", () => ({ requerirModulo: async () => {}, moduloVisible: async () => true }));
 vi.mock("@/lib/prisma", () => ({ prisma: { user: { findMany: mocks.clientes } } }));
 vi.mock("@/lib/seguridad/requerir-sesion", () => ({ requerirSesion: mocks.sesion }));
 vi.mock("@/lib/seguridad/requerir-admin", () => ({ requerirPanel: mocks.panel }));
@@ -53,6 +54,9 @@ describe("datos del modal de turnos", () => {
       success: true,
       data: { ...catalogo, usuarios: [{ ...invitado, email: null }] },
     });
+    expect(mocks.clientes).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ role: { in: ["USER", "ADMIN", "EMPLEADO"] } }),
+    }));
   });
 
   it("limita el catálogo del empleado a su propia agenda", async () => {

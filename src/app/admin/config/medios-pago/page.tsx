@@ -1,3 +1,4 @@
+import { moduloVisible } from "@/lib/modulos/consultas";
 import Link from "next/link";
 import { Suspense } from "react";
 import { obtenerEstadoConexionMP } from "@/actions/mercadopago/estado-conexion.actions";
@@ -35,6 +36,8 @@ function obtenerPestañaActiva(valor: string | string[] | undefined): PestañaMe
 
 export default async function MediosPagoConfigPage({ searchParams }: MediosPagoConfigPageProps) {
   if (!(await requerirAdmin())) redirect("/admin");
+
+  if (!(await moduloVisible("COBROS_ONLINE"))) redirect("/admin/config");
 
   const parametros = await searchParams;
   const pestañaActiva = obtenerPestañaActiva(parametros.tab);

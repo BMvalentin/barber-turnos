@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { Footer } from "@/components/inicio/Footer";
 
 type AppGateProps = {
+  reservas: boolean;
   children: React.ReactNode;
   barberiaNombre?: string | null;
   logoUrl?: string | null;
@@ -19,6 +20,7 @@ type AppGateProps = {
 
 export default function AppGate({
   children,
+  reservas,
   barberiaNombre,
   logoUrl,
   descripcion,
@@ -31,7 +33,7 @@ export default function AppGate({
   ciudad,
 }: AppGateProps) {
   const pathname = usePathname();
-  const hideFooter = pathname.startsWith("/admin");
+  const hideFooter = !reservas || pathname.startsWith("/admin") || pathname.startsWith("/plataforma/");
 
   return (
     <>

@@ -3,6 +3,8 @@ import { obtenerCapacidadMensual } from "./disponibilidad.actions";
 
 const mocks = vi.hoisted(() => ({ capacidad: vi.fn(), admin: vi.fn() }));
 
+vi.mock("@/lib/seguridad/requerir-sesion", () => ({ requerirSesion: async () => ({ user: { id: "cliente" } }) }));
+vi.mock("@/lib/modulos/consultas", () => ({ requerirModulo: async () => {}, moduloVisible: async () => true }));
 vi.mock("@/lib/disponibilidad-mensual-cacheada", () => ({
   obtenerCapacidadMensualCacheada: mocks.capacidad,
 }));

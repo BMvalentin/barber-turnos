@@ -77,6 +77,7 @@ function CargadorTurnosUsuario() {
 export default function DashboardPanel({
   user,
   session,
+  nuevasReservas,
   initialTab = "perfil",
   actualizarTurnosAlEntrar = false,
   clavePublicaPush,
@@ -177,6 +178,7 @@ export default function DashboardPanel({
           <FormularioPerfilUsuario usuario={usuario} prefijoInicial={prefijoInicial} telefonoInicial={telefonoInicial} guardando={guardando} alGuardar={guardarPerfil} />
         ) : datosTurnos ? (
           <PanelTurnosUsuario
+            nuevasReservas={nuevasReservas}
             turnosProximosIniciales={datosTurnos.proximos}
             turnosHistorialIniciales={datosTurnos.historial.turnos}
             paginaInicial={datosTurnos.historial.paginaActual}

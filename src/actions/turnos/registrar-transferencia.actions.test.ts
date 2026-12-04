@@ -7,10 +7,13 @@ const mocks = vi.hoisted(() => ({
   registrar: vi.fn(),
   autorizar: vi.fn(),
   revalidar: vi.fn(),
+  modulo: vi.fn(),
 }));
 
+vi.mock("@/lib/modulos/consultas", () => ({ requerirModulo: mocks.modulo, ModuloNoDisponibleError: Error }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    $transaction: (fn: (tx: unknown) => unknown) => fn({ turno: { updateMany: mocks.registrar } }),
     turno: { findUnique: mocks.leerTurno, updateMany: mocks.registrar },
     pageConfig: { findUnique: mocks.leerConfiguracion },
   },
@@ -44,6 +47,11 @@ beforeEach(() => {
 });
 
 describe("registrar transferencia", () => {
+  it("bloquea el inicio de una transferencia si Cobros está apagado", async () => {
+    mocks.modulo.mockRejectedValue(new Error("apagado"));
+    await expect(registrarTransferencia("turno", "TOTAL")).resolves.toMatchObject({ success: false });
+    expect(mocks.registrar).not.toHaveBeenCalled();
+  });
   it("lee la configuración vigente y registra el pago en revisión al reintentar", async () => {
     expect(await registrarTransferencia("turno", "SEÑA")).toEqual({ success: true });
     mocks.leerTurno.mockResolvedValue({ ...turno, estadoPago: "EN_ACREDITACION", metodoPago: "TRANSFERENCIA" });

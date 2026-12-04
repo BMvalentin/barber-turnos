@@ -1,3 +1,4 @@
+import { moduloVisible } from "@/lib/modulos/consultas";
 import { redirect } from "next/navigation";
 import { obtenerServiciosActivos } from "@/lib/consultas/obtener-servicios-activos";
 import { obtenerDiasLaboralesActivos } from "@/lib/consultas/obtener-dias-laborales-activos";
@@ -11,11 +12,12 @@ export default async function PerfilBarberoPage() {
   if (!contexto) redirect("/dashboard");
   if (!contexto.barberoId) redirect("/admin");
 
+  const agenda = await moduloVisible("AGENDA_INTERNA");
   const [servicios, diasLaborales, perfiles, pendientes] = await Promise.all([
-    obtenerServiciosActivos(),
-    obtenerDiasLaboralesActivos(),
-    obtenerBarberosConRelaciones(contexto.barberoId),
-    obtenerPendientesPerfilBarbero(contexto.barberoId, contexto.session.user.id),
+    agenda ? obtenerServiciosActivos() : [],
+    agenda ? obtenerDiasLaboralesActivos() : [],
+    obtenerBarberosConRelaciones(contexto.barberoId, false, agenda),
+    agenda ? obtenerPendientesPerfilBarbero(contexto.barberoId, contexto.session.user.id) : [],
   ]);
   const perfil = perfiles[0];
 
@@ -42,7 +44,7 @@ export default async function PerfilBarberoPage() {
           <p>Consultá y actualizá tu información de barbero.</p>
         </div>
       </header>
-      <PerfilBarbero
+      <PerfilBarbero agenda={agenda}
         barbero={perfilSerializado}
         servicios={servicios}
         diasLaborales={diasLaborales}

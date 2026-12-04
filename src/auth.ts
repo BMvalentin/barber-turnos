@@ -1,3 +1,4 @@
+import { requerirModulo } from "@/lib/modulos/consultas";
 import NextAuth from "next-auth";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
@@ -13,7 +14,13 @@ import bcrypt from "bcryptjs";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
-  adapter: PrismaAdapter(prisma),
+  adapter: {
+    ...PrismaAdapter(prisma),
+    createUser: ({ email, name, emailVerified, image }) => prisma.$transaction(async (tx) => {
+      await requerirModulo("RESERVAS_ONLINE", tx);
+      return tx.user.create({ data: { email, name, emailVerified, image } });
+    }),
+  },
   session: { strategy: "jwt" }, // OAuth funciona mejor con JWT en NextAuth v5 si no quieres sesiones en DB
   callbacks: {
     ...authConfig.callbacks,
@@ -33,8 +40,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
               providerAccountId: account.providerAccountId,
             },
           },
-          select: { userId: true },
+          select: { user: { select: { role: true } } },
         });
+        if (cuenta?.user.role === "DESARROLLADOR") return false;
         cuentaExistente = Boolean(cuenta);
       }
 
@@ -48,13 +56,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (correo) {
         const usuario = await prisma.user.findUnique({
           where: { email: correo },
-          select: { id: true },
+          select: { role: true },
         });
+        if (usuario?.role === "DESARROLLADOR") return false;
         usuarioPorCorreo = Boolean(usuario);
       }
 
       // Cuenta nueva: se exige una intención de consentimiento vigente y firmada.
       const intencion = await leerIntencionConsentimiento();
+      if (!cuentaExistente && !usuarioPorCorreo) {
+        try { await requerirModulo("RESERVAS_ONLINE"); } catch { return "/login"; }
+      }
       const decision = decidirIngresoGoogle({
         cuentaExistente,
         usuarioPorCorreo,
@@ -122,6 +134,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         // Auth.js no pasa por la Server Action del formulario de inicio.
         // Devolver null conserva el mismo error genérico de credenciales.
         if (!user.emailVerified) return null;
+        if (user.role === "DESARROLLADOR" && !user.versionAccesoPlataforma) return null;
 
         const isValid = await bcrypt.compare(password, user.password);
         if (!isValid) return null;
@@ -131,6 +144,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           name: user.name, 
           email: user.email, 
           role: user.role,
+          versionAccesoPlataforma: user.versionAccesoPlataforma,
           telefono: user.telefono,
         };
       },

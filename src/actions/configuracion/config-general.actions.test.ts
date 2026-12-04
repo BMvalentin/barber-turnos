@@ -8,7 +8,8 @@ const mocks = vi.hoisted(() => ({
   revalidateTag: vi.fn(),
 }));
 
-vi.mock("@/lib/prisma", () => ({ prisma: { pageConfig: { upsert: mocks.upsert } } }));
+vi.mock("@/lib/modulos/consultas", () => ({ requerirModulo: async () => {}, ModuloNoDisponibleError: Error }));
+vi.mock("@/lib/prisma", () => ({ prisma: { pageConfig: { upsert: mocks.upsert }, $transaction: (fn: (tx: unknown) => unknown) => fn({ pageConfig: { upsert: mocks.upsert } }) } }));
 vi.mock("@/lib/seguridad/requerir-admin", () => ({ requerirAdmin: mocks.requerirAdmin }));
 vi.mock("next/cache", () => ({
   revalidatePath: mocks.revalidatePath,

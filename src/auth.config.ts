@@ -1,4 +1,5 @@
-import type { NextAuthConfig } from "next-auth";
+import type { NextAuthConfig, Session } from "next-auth";
+import type { JWT } from "next-auth/jwt";
 import { obtenerAmbitoBaseDatos } from "@/lib/conexion-base-datos";
 import { ROLES_USUARIO, type RolUsuario } from "@/types/usuario";
 
@@ -18,6 +19,7 @@ export const authConfig = {
         token.ambitoBaseDatos = ambito;
         token.id = user.id;
         token.role = user.role;
+        token.versionAccesoPlataforma = user.versionAccesoPlataforma;
         token.telefono = user.telefono;
         token.image = user.image;
       }
@@ -44,13 +46,16 @@ export const authConfig = {
       }
       return token;
     },
-    session({ session, token }) {
+    session({ session, token }: { session: Session; token: JWT }) {
       // Los renders de servidor no renuevan la cookie aunque Auth.js calcule otro `expires`.
       if (typeof token.exp === "number") session.venceEn = token.exp * 1000;
 
       if (session.user){
         session.user.id = typeof token.id === "string" ? token.id : "";
         session.user.role = esRolUsuario(token.role) ? token.role : "USER";
+        if (session.user.role === "DESARROLLADOR" && typeof token.versionAccesoPlataforma === "string") {
+          session.user.versionAccesoPlataforma = token.versionAccesoPlataforma;
+        }
         session.user.telefono = typeof token.telefono === "string" ? token.telefono : null;
         session.user.image = typeof token.image === "string" ? token.image : null;
       } 

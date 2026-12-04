@@ -1,5 +1,6 @@
 "use server";
 
+import { requerirModulo } from "@/lib/modulos/consultas";
 import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
@@ -12,6 +13,7 @@ async function removerHorarioDeBarberoBase(
   formData: FormData
 ): Promise<ActionState> {
   try {
+    await requerirModulo("AGENDA_INTERNA");
     const contexto = await requerirPanel();
     if (!contexto) return { success: false, error: "No autorizado" };
 
@@ -23,6 +25,7 @@ async function removerHorarioDeBarberoBase(
 
     let parsed: unknown;
     try {
+    await requerirModulo("AGENDA_INTERNA");
       parsed = JSON.parse(String(idsRaw));
     } catch {
       return { success: false, error: "ID requerido" };

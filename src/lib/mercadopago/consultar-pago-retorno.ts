@@ -32,6 +32,9 @@ export async function consultarPagoRetorno(turnoId: string, paymentId?: string) 
       ESTADOS_PAGO_ACREDITADOS.some((estado) => estado === turno.estadoPago)) {
     return { tipo: "confirmado", datos: { ...turno, mpPaymentId: turno.mpPaymentId } } as const;
   }
+  if (turno.estado === "CANCELADO" && ESTADOS_PAGO_ACREDITADOS.some((estado) => estado === turno.estadoPago)) {
+    return { tipo: "acreditacionTardia" } as const;
+  }
   if (turno.estadoPago === "EN_ACREDITACION") return { tipo: "pendiente" } as const;
   if (turno.estadoPago === "RECHAZADO" || turno.estadoPago === "CANCELADO") {
     return { tipo: "fallido" } as const;

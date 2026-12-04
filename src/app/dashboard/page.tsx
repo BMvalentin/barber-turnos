@@ -1,3 +1,4 @@
+import { moduloVisible } from "@/lib/modulos/consultas";
 import { requerirSesion } from "@/lib/seguridad/requerir-sesion";
 import DashboardPanel from "@/components/dashboard/DashboardPanel";
 import { obtenerDestinoPostLogin } from "@/lib/seguridad/resolver-destino-post-login";
@@ -23,12 +24,13 @@ export default async function DashboardPage({ searchParams }: PropiedadesPaginaD
     if (destino) redirect(destino);
   }
 
-  const config = await obtenerConfigCacheada();
+  const [config, reservas, cobros] = await Promise.all([obtenerConfigCacheada(), moduloVisible("RESERVAS_ONLINE"), moduloVisible("COBROS_ONLINE")]);
 
   const initialTab = parametros.tab === "turnos" ? "turnos" : "perfil";
 
   return (
     <DashboardPanel
+      nuevasReservas={reservas}
       user={session.user}
       session={session}
       initialTab={initialTab}
@@ -36,8 +38,8 @@ export default async function DashboardPage({ searchParams }: PropiedadesPaginaD
       clavePublicaPush={obtenerConfiguracionPush()?.publicKey}
       datosPago={{
         whatsappPhone: config?.whatsapp ?? "",
-        datosTransferencia: obtenerDatosTransferencia(config),
-        mostrarAvisoSeniaPendiente: config?.mostrarAvisoSeniaPendiente ?? true,
+        datosTransferencia: obtenerDatosTransferencia(cobros ? config : null),
+        mostrarAvisoSeniaPendiente: cobros && (config?.mostrarAvisoSeniaPendiente ?? true),
       }}
     />
   );

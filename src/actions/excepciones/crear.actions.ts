@@ -1,5 +1,6 @@
 "use server";
 
+import { requerirModulo } from "@/lib/modulos/consultas";
 import { prisma } from "@/lib/prisma";
 import { excepcionSchema } from "@/lib/excepcion-zod";
 import { fromZonedTime } from "date-fns-tz";
@@ -14,6 +15,7 @@ async function createExcepcionBase(
   formData: FormData
 ): Promise<ActionState> {
   try {
+    await requerirModulo("AGENDA_INTERNA");
     const rawData = {
       motivo: formData.get("motivo"),
       desde: formData.get("desde"),

@@ -7,6 +7,7 @@ import {
 } from "@/lib/constants";
 import { obtenerFechaSola } from "@/lib/utils/obtener-fecha-sola";
 import { obtenerRangoDelDia } from "@/lib/utils/obtener-rango-del-dia";
+import { ROLES_COMERCIALES } from "@/types/usuario";
 
 type ParametrosValidacionReserva = {
   servicioId: string;
@@ -202,6 +203,7 @@ export async function validarReservaEnTransaccion(
       ON sx.barberoId = b.id
       AND sx.servicioId = s.id
     WHERE b.id = ${parametros.barberoId}
+      AND u.role IN (${Prisma.join([...ROLES_COMERCIALES])})
       AND s.id = ${parametros.servicioId}
       AND u.id = ${parametros.userId}
     LIMIT 1

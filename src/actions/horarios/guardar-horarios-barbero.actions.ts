@@ -1,5 +1,6 @@
 "use server";
 
+import { requerirModulo } from "@/lib/modulos/consultas";
 import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
@@ -51,6 +52,7 @@ async function guardarHorariosBarberoBase(
   dias: HorarioDiaBarbero[]
 ): Promise<ActionState<{ message: string; actualizado: boolean }>> {
   try {
+    await requerirModulo("AGENDA_INTERNA");
     const datos = esquemaHorarios.safeParse({ barberoId, dias });
     if (!datos.success) return { success: false, error: "Datos de horarios inválidos" };
     const diasValidados = datos.data.dias;

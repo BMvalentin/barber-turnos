@@ -19,6 +19,7 @@ vi.mock("@/lib/prisma", () => ({
     },
   },
 }));
+vi.mock("@/lib/notificaciones/politica-turnos", () => ({ permiteAvisoTurno: async () => true }));
 vi.mock("./enviar-aviso-push-turno", () => ({ enviarAvisoPushTurno: mocks.enviar }));
 vi.mock("@/lib/notificaciones/configuracion-push", () => ({ obtenerConfiguracionPush: mocks.configuracion }));
 

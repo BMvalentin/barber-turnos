@@ -1,3 +1,4 @@
+import { moduloVisible } from "@/lib/modulos/consultas";
 import { FeriadosYCierresCliente } from "@/components/horarios/feriados-y-cierres/FeriadosYCierresCliente";
 import { Breadcrumb } from "@/components/ui/breadcrumb/Breadcrumb";
 import { obtenerBarberosParaSelector } from "@/lib/consultas/obtener-barberos-para-selector";
@@ -7,6 +8,7 @@ import { redirect } from "next/navigation";
 
 export default async function FeriadosYCierresPage() {
   if (!(await requerirAdmin())) redirect("/admin");
+  if (!(await moduloVisible("AGENDA_INTERNA"))) redirect("/admin");
 
   const [excepciones, barberos] = await Promise.all([
     obtenerExcepcionesActivas(),

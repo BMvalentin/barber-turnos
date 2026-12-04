@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { obtenerConfigCacheada } from "@/lib/obtener-config-cacheada";
+import { moduloVisible } from "@/lib/modulos/consultas";
 
 const TITULO_POR_DEFECTO = "Mayoraz - Turnos Barberia";
 const DESCRIPCION_POR_DEFECTO =
@@ -7,7 +8,9 @@ const DESCRIPCION_POR_DEFECTO =
 const ICONO_POR_DEFECTO = "/images/logopng.png";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const config = await obtenerConfigCacheada();
+  const [config, reservas] = await Promise.all([obtenerConfigCacheada(), moduloVisible("RESERVAS_ONLINE")]);
+
+  if (!reservas) return { title: config?.name || "Barbería", robots: { index: false, follow: false } };
 
   const title = config?.metaTitle || config?.name || TITULO_POR_DEFECTO;
   const description =

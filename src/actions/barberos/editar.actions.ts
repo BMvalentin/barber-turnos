@@ -1,5 +1,6 @@
 "use server";
 
+import { requerirModulo } from "@/lib/modulos/consultas";
 import { revalidarBarberos } from "@/lib/revalidar/revalidar-barberos";
 import { updateBarberoSchema } from "@/lib/barbero-zod";
 import type { ActionState } from "@/types/action-state";
@@ -58,6 +59,10 @@ async function updateBarberoBase(data: unknown): Promise<ActionState> {
     // Solo un administrador define la comisión; un empleado no puede fijarse la propia.
     if (contexto.rol !== "ADMIN" && porcentajeGanancia !== undefined) {
       return { success: false, error: "No autorizado" };
+    }
+
+    if (parsed.data.serviciosIds !== undefined || parsed.data.margenesIds !== undefined || porcentajeGanancia !== undefined) {
+      await requerirModulo("AGENDA_INTERNA");
     }
 
     await actualizarBarberoEnTransaccion(parsed.data, {

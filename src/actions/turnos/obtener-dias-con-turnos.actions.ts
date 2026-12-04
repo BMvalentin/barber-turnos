@@ -1,5 +1,6 @@
 "use server";
 
+import { requerirModulo } from "@/lib/modulos/consultas";
 import { fromZonedTime } from "date-fns-tz";
 import { prisma } from "@/lib/prisma";
 import { requerirSesion } from "@/lib/seguridad/requerir-sesion";
@@ -26,6 +27,7 @@ export async function obtenerDiasConTurnos(
   barberoIdFiltro?: string,
 ): Promise<ActionState<string[]>> {
   try {
+    await requerirModulo("AGENDA_INTERNA");
     if (!REGEX_MES.test(mes)) {
       return { success: false, error: "Mes inválido" };
     }

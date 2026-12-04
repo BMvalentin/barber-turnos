@@ -10,6 +10,9 @@ export default auth((req) => {
   const { nextUrl } = req;
 
   const isAuthRoute = ["/login", "/register"].includes(nextUrl.pathname);
+  // El servidor comprueba la concesión vigente antes de redirigir a plataforma.
+  // Un JWT revocado debe poder llegar al formulario de ingreso.
+  if (isAuthRoute && userRole === "DESARROLLADOR") return NextResponse.next();
   const isPanelRoute = nextUrl.pathname.startsWith("/admin");
 
   const isProtectedRoute = ["/dashboard", "/admin"].some((route) =>
@@ -26,7 +29,7 @@ export default auth((req) => {
         ? "/dashboard"
         : userRole === "ADMIN" || userRole === "EMPLEADO"
           ? "/admin"
-          : "/";
+          : "/dashboard?redireccion=post-login";
       return NextResponse.redirect(new URL(destino, nextUrl));
     }
     return NextResponse.next();

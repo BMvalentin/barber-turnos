@@ -1,16 +1,19 @@
 "use server";
 
+import { registrarCambioCobroManual } from "@/lib/finanzas/eventos-turno";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { after } from "next/server";
-import { exigirAdmin } from "@/lib/seguridad/exigir-admin";
+import { requerirAdmin } from "@/lib/seguridad/requerir-admin";
 import { ESTADOS_TURNO, ESTADOS_PAGO } from "@/lib/constants";
 import { enviarEmailsTurnoConfirmado } from "@/lib/email/enviar-emails-turno-confirmado";
 import { enviarAvisoPushTurno } from "@/lib/notificaciones/enviar-aviso-push-turno";
 import { INCLUDE_TURNO_CON_DETALLE } from "@/lib/turno-con-detalle";
 
-export const confirmarTurno = exigirAdmin(async (turnoId: string) => {
+export async function confirmarTurno(turnoId: string) {
   try {
+    const admin = await requerirAdmin();
+    if (!admin) return { success: false, error: "No autorizado" };
     if (typeof turnoId !== "string" || !turnoId) {
       return { success: false, error: "ID de turno inválido" };
     }
@@ -35,20 +38,34 @@ export const confirmarTurno = exigirAdmin(async (turnoId: string) => {
       return { success: false, error: "Este turno ya no admite confirmación" };
     }
 
-    const resultado = await prisma.turno.updateMany({
-      where: {
-        id: turnoId,
-        estado: ESTADOS_TURNO[0],
-        claveSlot,
-        horarioReservado: { gt: ahora },
-        tipoPago: turnoPrevio.tipoPago,
-      },
-      data: {
-        estado: ESTADOS_TURNO[1],
-        estadoPago: turnoPrevio.tipoPago === "TOTAL" ? ESTADOS_PAGO[2] : ESTADOS_PAGO[1],
-      },
-    });
+    const resultado = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM \`turno\` WHERE id = ${turnoId} FOR UPDATE`;
+      const anterior = await tx.turno.findUnique({ where: { id: turnoId } });
+      if (anterior?.metodoPago === "MERCADO_PAGO" &&
+          (anterior.mpPreferenceId || anterior.estadoPago === "EN_ACREDITACION")) return null;
+      const cambio = await tx.turno.updateMany({
+        where: {
+          id: turnoId,
+          estado: ESTADOS_TURNO[0],
+          claveSlot,
+          horarioReservado: { gt: ahora },
+          tipoPago: turnoPrevio.tipoPago,
+        },
+        data: {
+          estado: ESTADOS_TURNO[1],
+          ...(anterior?.metodoPago === "TRANSFERENCIA" && anterior.estadoPago === "EN_ACREDITACION"
+            ? { estadoPago: anterior.tipoPago === "TOTAL" ? ESTADOS_PAGO[2] : ESTADOS_PAGO[1] }
+            : {}),
+        },
+      });
 
+      if (cambio.count && anterior) {
+        const actual = await tx.turno.findUniqueOrThrow({ where: { id: turnoId } });
+        await registrarCambioCobroManual(tx, anterior, actual, admin.user.id);
+      }
+      return cambio;
+    });
+    if (!resultado) return { success: false, error: "El turno tiene un cobro iniciado en Mercado Pago. Verificá el pago antes de confirmarlo." };
     if (resultado.count === 0) {
       const turnoActual = await prisma.turno.findUnique({
         where: { id: turnoId },
@@ -80,4 +97,4 @@ export const confirmarTurno = exigirAdmin(async (turnoId: string) => {
   } catch {
     return { success: false, error: "No se pudo confirmar el turno" };
   }
-});
+}

@@ -4,6 +4,7 @@ import CampoImagen from "@/components/admin/config/CampoImagen";
 import type { NombreCampoImagen, ManejarCambio, ManejarArchivo } from "@/components/admin/config/tipos";
 
 interface SeccionImagenesProps {
+  reservas: boolean;
   logo: string;
   favicon: string;
   fondo: string;
@@ -14,6 +15,7 @@ interface SeccionImagenesProps {
 }
 
 export default function SeccionImagenes({
+  reservas,
   logo,
   favicon,
   fondo,
@@ -28,7 +30,7 @@ export default function SeccionImagenes({
         <div className="flex items-center gap-2">
           <ImageIcon className="h-4 w-4 text-[var(--admin-texto-muted)]" />
           <h2 className="text-lg font-semibold tracking-tight text-[var(--admin-texto-primario)]">
-            Recursos del sitio
+            {reservas ? "Recursos del sitio" : "Logo del comercio"}
           </h2>
         </div>
         <p className="mt-1 text-sm text-[var(--admin-texto-muted)]">
@@ -50,6 +52,7 @@ export default function SeccionImagenes({
           quitarImagen={quitarImagen}
         />
 
+        {reservas && <>
         <CampoImagen
           etiqueta="Favicon"
           campo="favicon"
@@ -75,6 +78,7 @@ export default function SeccionImagenes({
           manejarTexto={manejarTexto}
           quitarImagen={quitarImagen}
         />
+        </>}
       </div>
     </div>
   );

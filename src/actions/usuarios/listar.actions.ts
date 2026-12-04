@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requerirAdmin } from "@/lib/seguridad/requerir-admin";
 import type { Prisma } from "../../../generated/prisma/client";
 import type { ActionState } from "@/types/action-state";
+import { esRolComercial, ROLES_COMERCIALES, type RolComercial } from "@/types/usuario";
 
 const TAMANO_PAGINA = 20;
 const esquemaConsulta = z.object({
@@ -21,7 +22,7 @@ export type UsuarioAdministrable = {
   email: string;
   telefono: string | null;
   cantidadTurnos: number;
-  role: "USER" | "ADMIN" | "EMPLEADO";
+  role: RolComercial;
   barbero: { id: string; nombre: string; email: string | null } | null;
 };
 
@@ -53,7 +54,7 @@ export async function listarUsuarios(
     const { lista, busqueda, pagina } = validacion.data;
     const where: Prisma.userWhereInput = {
       esInvitado: false,
-      ...(lista !== "todos" ? { role: ROL_POR_LISTA[lista] } : {}),
+      role: lista === "todos" ? { in: [...ROLES_COMERCIALES] } : ROL_POR_LISTA[lista],
       ...(busqueda ? {
         OR: [
           { email: { contains: busqueda } },
@@ -82,7 +83,7 @@ export async function listarUsuarios(
     const [grupos, totalFiltrado, primeraPagina] = await Promise.all([
       incluirContadores ? prisma.user.groupBy({
         by: ["role"],
-        where: { esInvitado: false },
+        where: { esInvitado: false, role: { in: [...ROLES_COMERCIALES] } },
         _count: { _all: true },
       }) : null,
       incluirContadores && !busqueda ? null : prisma.user.count({ where }),
@@ -106,10 +107,9 @@ export async function listarUsuarios(
     return {
       success: true,
       data: {
-        registros: usuarios.map(({ _count, ...usuario }) => ({
-          ...usuario,
-          cantidadTurnos: _count.turno,
-        })),
+        registros: usuarios.flatMap(({ _count, role, ...usuario }) => esRolComercial(role)
+          ? [{ ...usuario, role, cantidadTurnos: _count.turno }]
+          : []),
         contadores,
         pagina: paginaActual,
         totalPaginas,

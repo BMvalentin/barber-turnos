@@ -17,6 +17,7 @@ import ModalBase from "@/components/ui/ModalBase";
 import BotonSubmitPending from "@/components/ui/boton-submit-pending";
 
 type EditBarberoModalProps = {
+  agenda?: boolean;
   barbero: BarberoEdicion;
   servicios: ServicioOpcion[];
   diasLaborales: DiaLaboral[];
@@ -43,6 +44,7 @@ function interpretarPorcentaje(texto: string): number | null {
 }
 
 export default function EditBarberoModal({
+  agenda = true,
   barbero,
   servicios,
   diasLaborales,
@@ -125,8 +127,8 @@ export default function EditBarberoModal({
   };
 
   const handleSubmit = () => {
-    const porcentajeGanancia = soloEdicionPropia ? null : interpretarPorcentaje(porcentaje);
-    if (!soloEdicionPropia && porcentajeGanancia === null) {
+    const porcentajeGanancia = !agenda || soloEdicionPropia ? null : interpretarPorcentaje(porcentaje);
+    if (agenda && !soloEdicionPropia && porcentajeGanancia === null) {
       setErrorPorcentaje("Ingresá un porcentaje entre 0 y 100, con hasta dos decimales.");
       return;
     }
@@ -142,11 +144,11 @@ export default function EditBarberoModal({
           porcentajeGanancia === null || porcentajeGanancia === barbero.porcentajeGanancia
             ? undefined
             : porcentajeGanancia,
-        serviciosIds: mismosIds(serviciosIniciales, selectedServicios)
+        serviciosIds: !agenda || mismosIds(serviciosIniciales, selectedServicios)
           ? undefined
           : selectedServicios,
         margenesIds:
-          soloEdicionPropia || mismosIds(horariosIniciales, selectedHorarios)
+          !agenda || soloEdicionPropia || mismosIds(horariosIniciales, selectedHorarios)
             ? undefined
             : selectedHorarios,
       });
@@ -183,7 +185,7 @@ export default function EditBarberoModal({
             <p className="font-semibold text-[var(--page-primary-tinta)]">Correo de la cuenta asociada</p>
             <p className="mt-1 text-[var(--admin-texto-muted)] [overflow-wrap:anywhere]">{barbero.usuario?.email ?? "Sin cuenta asociada"}</p>
           </div>
-          {soloEdicionPropia ? (
+          {agenda && (soloEdicionPropia ? (
             <div className="rounded-lg border bg-[var(--admin-item)] px-3 py-2.5 text-sm" style={{ borderColor: "var(--admin-border)" }}>
               <p className="font-semibold text-[var(--page-primary-tinta)]">Porcentaje de ganancia por corte</p>
               <p className="mt-1 text-[var(--admin-texto-muted)]">{barbero.porcentajeGanancia}% · Lo define un administrador.</p>
@@ -194,7 +196,7 @@ export default function EditBarberoModal({
               error={errorPorcentaje}
               onCambio={setPorcentaje}
             />
-          )}
+          ))}
           <SeccionImagenServicio
             previewUrl={previewUrl}
             srcImage={srcImage}
@@ -205,7 +207,7 @@ export default function EditBarberoModal({
             onRemove={quitarImagen}
             tituloBarbero={perfilPropio ? "Tu foto de perfil" : undefined}
           />
-          <SelectorServicios
+          {agenda && <SelectorServicios
             abierto={showServicios}
             onAlternarAbierto={() => setShowServicios(!showServicios)}
             seleccionados={selectedServicios}
@@ -216,8 +218,8 @@ export default function EditBarberoModal({
                 prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
               )
             }
-          />
-          {!soloEdicionPropia && (
+          />}
+          {agenda && !soloEdicionPropia && (
             <SelectorHorarios
               abierto={showHorarios}
               onAlternarAbierto={() => setShowHorarios(!showHorarios)}
@@ -231,7 +233,7 @@ export default function EditBarberoModal({
             />
           )}
           <label className="flex cursor-pointer items-center justify-between gap-4 border-t rounded-lg pt-4 text-sm font-medium text-[var(--admin-texto-primario)] transition-colors hover:bg-[var(--admin-item-hover)] focus-within:ring-2 focus-within:ring-[var(--page-focus-ring)]" style={{ borderColor: "var(--admin-border)" }}>
-            <span><span className="block">Barbero activo</span><span className="mt-1 block text-xs font-normal text-[var(--admin-texto-muted)]">El perfil debe estar completo para aparecer en las reservas de clientes.</span></span>
+            <span><span className="block">Barbero activo</span><span className="mt-1 block text-xs font-normal text-[var(--admin-texto-muted)]">{agenda && "El perfil debe estar completo para aparecer en las reservas de clientes."}</span></span>
             <input
               type="checkbox"
               checked={estado}

@@ -217,7 +217,7 @@ export default function TurnoList({
           title={accionConfirmacion === "cancelar" ? "Cancelar turno" : "Confirmar turno"}
           message={accionConfirmacion === "cancelar"
             ? "¿Estás seguro de que querés cancelar este turno? Esta acción no se puede deshacer."
-            : "¿Estás seguro de que querés confirmar este turno?"}
+            : "¿Querés confirmar este turno? Si hay una transferencia pendiente, verificá primero que se haya acreditado."}
           onConfirm={confirmarAccion}
           onCancel={cancelarConfirmacion}
         />

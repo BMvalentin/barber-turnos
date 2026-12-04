@@ -1,3 +1,4 @@
+import { moduloVisible } from "@/lib/modulos/consultas";
 import { obtenerServiciosActivos } from "@/lib/consultas/obtener-servicios-activos";
 import { obtenerDiasLaboralesActivos } from "@/lib/consultas/obtener-dias-laborales-activos";
 import { obtenerBarberosConRelaciones } from "@/lib/consultas/obtener-barberos-con-relaciones";
@@ -6,11 +7,11 @@ import BarberoList from "@/components/barbero/BarberoList";
 import { requerirPanel } from "@/lib/seguridad/requerir-admin";
 import { redirect } from "next/navigation";
 
-async function getData(barberoId?: string, soloEmpleados = false) {
+async function getData(agenda: boolean, barberoId?: string, soloEmpleados = false) {
   const [servicios, diasLaborales, barberos] = await Promise.all([
-    obtenerServiciosActivos(),
-    obtenerDiasLaboralesActivos(),
-    obtenerBarberosConRelaciones(barberoId, soloEmpleados),
+    agenda ? obtenerServiciosActivos() : [],
+    agenda ? obtenerDiasLaboralesActivos() : [],
+    obtenerBarberosConRelaciones(barberoId, soloEmpleados, agenda),
   ]);
 
   const serializedBarberos = barberos.map(barbero => ({
@@ -36,8 +37,10 @@ async function getData(barberoId?: string, soloEmpleados = false) {
 export default async function BarberosPage() {
   const contexto = await requerirPanel();
   if (!contexto) redirect("/dashboard");
+  const agenda = await moduloVisible("AGENDA_INTERNA");
   const esEmpleado = contexto.rol === "EMPLEADO";
   const { servicios, diasLaborales, barberos } = await getData(
+    agenda,
     esEmpleado ? contexto.barberoId ?? undefined : undefined,
     !esEmpleado,
   );
@@ -52,12 +55,12 @@ export default async function BarberosPage() {
           <p>
             {esEmpleado
               ? "Consultá y actualizá la información de tu perfil."
-              : "Administrá los perfiles de tus empleados y sus horarios."}
+              : agenda ? "Administrá los perfiles de tus empleados y sus horarios." : "Administrá los perfiles de tus empleados."}
           </p>
         </div>
       </header>
 
-      <BarberoList
+      <BarberoList agenda={agenda}
         barberos={barberos}
         servicios={servicios}
         diasLaborales={diasLaborales}

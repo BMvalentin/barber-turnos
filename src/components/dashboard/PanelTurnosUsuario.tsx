@@ -21,6 +21,7 @@ import type { TurnoListado } from "@/types/turno";
 import type { DatosTransferencia } from "@/types/pago";
 
 type Propiedades = {
+  nuevasReservas: boolean;
   turnosProximosIniciales: TurnoListado[];
   turnosHistorialIniciales: TurnoListado[];
   paginaInicial: number;
@@ -36,6 +37,7 @@ const CLASE_APARTADO_SELECCIONADO = "border-[var(--admin-border-fuerte)] bg-[var
 const CLASE_APARTADO_INACTIVO = "border-transparent text-[var(--admin-texto-secundario)] hover:bg-[var(--admin-item-hover)]";
 
 export default function PanelTurnosUsuario({
+  nuevasReservas,
   turnosProximosIniciales,
   turnosHistorialIniciales,
   paginaInicial,
@@ -200,7 +202,7 @@ export default function PanelTurnosUsuario({
             Historial
           </button>
         </div>
-        <CargadorModalGestionTurno
+        {nuevasReservas && <CargadorModalGestionTurno
           session={session}
           whatsappPhone={whatsappPhone}
           datosTransferencia={datosTransferencia}
@@ -208,7 +210,7 @@ export default function PanelTurnosUsuario({
           onTurnoCreado={actualizarTurnosTrasCrear}
           claseTrigger="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[var(--admin-border-fuerte)] bg-[var(--page-primary)] px-4 py-2 text-sm font-semibold text-[var(--page-primary-foreground)] transition-colors duration-150 hover:bg-[var(--page-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--page-focus-ring)]"
           contenidoTrigger={<><CalendarPlus className="h-4 w-4" aria-hidden="true" />Pedir un turno</>}
-        />
+        />}
       </div>
 
       {apartado === "proximos" ? (

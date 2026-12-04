@@ -46,6 +46,7 @@ describe("actualizarTurnoEnTransaccion al cancelar", () => {
       .mockResolvedValueOnce(turnoCancelado);
     mocks.updateMany.mockResolvedValue({ count: 1 });
     mocks.transaction.mockImplementation((callback) => callback({
+      $queryRaw: async () => [],
       turno: {
         findUnique: mocks.findUniqueTx,
         updateMany: mocks.updateMany,
@@ -60,6 +61,7 @@ describe("actualizarTurnoEnTransaccion al cancelar", () => {
       horario: turnoAnterior.horarioReservado,
       estado: "CANCELADO",
       estadoPago: "RECHAZADO",
+      estadoPagoPrevio: "PENDIENTE",
       idUsuarioActual: "admin-1",
     });
 
@@ -75,6 +77,7 @@ describe("actualizarTurnoEnTransaccion al cancelar", () => {
     mocks.findUniqueTx.mockResolvedValueOnce(turnoAnterior);
     mocks.updateMany.mockResolvedValue({ count: 0 });
     mocks.transaction.mockImplementation((callback) => callback({
+      $queryRaw: async () => [],
       turno: {
         findUnique: mocks.findUniqueTx,
         updateMany: mocks.updateMany,
@@ -89,6 +92,7 @@ describe("actualizarTurnoEnTransaccion al cancelar", () => {
       horario: turnoAnterior.horarioReservado,
       estado: "CANCELADO",
       estadoPago: "RECHAZADO",
+      estadoPagoPrevio: "PENDIENTE",
       idUsuarioActual: "admin-1",
     });
 

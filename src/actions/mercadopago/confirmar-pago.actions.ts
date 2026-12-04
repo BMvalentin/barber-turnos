@@ -38,6 +38,7 @@ export async function confirmarPagoTurno(
     const turno = await prisma.turno.findUnique({
       where: { id: turnoId },
       include: incluirRelaciones,
+      omit: { elegibleComision: true, porcentajeAlCompletar: true },
     });
     if (!turno) return { success: false, error: "Turno no encontrado" };
 
@@ -64,7 +65,7 @@ export async function confirmarPagoTurno(
       };
     }
 
-    if (turno.estado !== ESTADOS_TURNO[0] ||
+    if ((turno.estado !== "PENDIENTE" && turno.estado !== "CANCELADO") ||
         !(turno.mpPreferenceId || (turno.metodoPago === "MERCADO_PAGO" && turno.mpPaymentId))) {
       return { success: false, error: "El turno no tiene un pago de Mercado Pago para verificar" };
     }
@@ -81,11 +82,12 @@ export async function confirmarPagoTurno(
     const turnoActualizado = await prisma.turno.findUnique({
       where: { id: turnoId },
       include: incluirRelaciones,
+      omit: { elegibleComision: true, porcentajeAlCompletar: true },
     });
     if (!turnoActualizado) return { success: false, error: "Turno no encontrado" };
     if (!ESTADOS_PAGO_ACREDITADOS.some((estado) => estado === turnoActualizado.estadoPago) ||
         turnoActualizado.metodoPago !== "MERCADO_PAGO" || turnoActualizado.mpPaymentId !== id ||
-        !(turnoActualizado.estado === "CONFIRMADO" || turnoActualizado.estado === "COMPLETADO")) {
+        !(turnoActualizado.estado === "CONFIRMADO" || turnoActualizado.estado === "COMPLETADO" || turnoActualizado.estado === "CANCELADO")) {
       return { success: false, error: "El pago todavía no está acreditado" };
     }
 

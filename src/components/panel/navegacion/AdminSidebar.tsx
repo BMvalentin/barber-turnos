@@ -1,5 +1,6 @@
 "use client";
 
+import { useModulosComerciales } from "@/contextos/modulos-comerciales";
 import Image from "next/image";
 import Link from "next/link";
 import { PanelLeftClose, PanelLeftOpen, Scissors } from "lucide-react";
@@ -7,10 +8,10 @@ import { GRUPOS_NAVEGACION } from "@/components/panel/navegacion/items-navegacio
 import DesplegableNavegacion from "@/components/panel/navegacion/DesplegableNavegacion";
 import ItemNavegacionEnlace from "@/components/panel/navegacion/ItemNavegacionEnlace";
 import UsuarioSidebar from "@/components/panel/navegacion/UsuarioSidebar";
-import type { EntradaNavegacion } from "@/components/panel/navegacion/items-navegacion";
+import type { EntradaNavegacion, ItemNavegacion } from "@/components/panel/navegacion/items-navegacion";
 import type { RolPanel } from "@/types/usuario";
 
-function adaptarEntrada(entrada: EntradaNavegacion, rol: RolPanel): EntradaNavegacion {
+function adaptarEntrada(entrada: EntradaNavegacion, rol: RolPanel, visible: (item: ItemNavegacion) => boolean): EntradaNavegacion {
   if ("href" in entrada) {
     return {
       ...entrada,
@@ -21,7 +22,7 @@ function adaptarEntrada(entrada: EntradaNavegacion, rol: RolPanel): EntradaNaveg
   return {
     ...entrada,
     items: entrada.items
-      .filter((item) => !item.roles || item.roles.includes(rol))
+      .filter(visible)
       .map((item) => ({
         ...item,
         titulo: item.tituloPorRol?.[rol] ?? item.titulo,
@@ -29,13 +30,15 @@ function adaptarEntrada(entrada: EntradaNavegacion, rol: RolPanel): EntradaNaveg
   };
 }
 
-function obtenerNavegacionVisible(rol: RolPanel) {
+function obtenerNavegacionVisible(rol: RolPanel, modulos: ReturnType<typeof useModulosComerciales> & { agenda: boolean; reservas: boolean }) {
+  const visible = (item: ItemNavegacion) => (!item.roles || item.roles.includes(rol)) &&
+    (!item.requiere || (item.requiere === "finanzas" ? modulos.movimientos || modulos.liquidaciones : modulos[item.requiere]));
   return GRUPOS_NAVEGACION.map((grupo) => ({
     ...grupo,
     titulo: grupo.tituloPorRol?.[rol] ?? grupo.titulo,
     items: grupo.items
-      .filter((entrada) => "href" in entrada ? (!entrada.roles || entrada.roles.includes(rol)) : true)
-      .map((entrada) => adaptarEntrada(entrada, rol)),
+      .filter((entrada) => "href" in entrada ? visible(entrada) : true)
+      .map((entrada) => adaptarEntrada(entrada, rol, visible)),
   }))
     .map((grupo) => ({
       ...grupo,
@@ -51,6 +54,8 @@ interface AdminSidebarProps {
   alCerrar?: () => void;
   config?: { name?: string | null; logo?: string | null } | null;
   rol: RolPanel;
+  agenda: boolean;
+  reservas: boolean;
 }
 
 export function MarcaPanel({ config }: Pick<AdminSidebarProps, "config">) {
@@ -70,8 +75,9 @@ export function MarcaPanel({ config }: Pick<AdminSidebarProps, "config">) {
   );
 }
 
-export default function AdminSidebar({ colapsado, alAlternar, movil, alCerrar = () => {}, config, rol }: AdminSidebarProps) {
-  const gruposVisibles = obtenerNavegacionVisible(rol);
+export default function AdminSidebar({ colapsado, alAlternar, movil, alCerrar = () => {}, config, rol, agenda, reservas }: AdminSidebarProps) {
+  const comerciales = useModulosComerciales();
+  const gruposVisibles = obtenerNavegacionVisible(rol, { agenda, reservas, ...comerciales });
   const IconoPanel = colapsado ? PanelLeftOpen : PanelLeftClose;
 
   return (

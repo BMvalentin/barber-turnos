@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { actualizarRolUsuario } from "./rol.actions";
+import { editarDatosUsuario } from "./editar.actions";
+import { eliminarUsuario } from "./eliminar.actions";
 
 const mocks = vi.hoisted(() => ({
   requerirAdmin: vi.fn(),
-  invalidarCacheRol: vi.fn(),
   revalidarBarberos: vi.fn(),
   transaccion: vi.fn(),
   usuario: { findUnique: vi.fn(), update: vi.fn() },
@@ -14,7 +15,6 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma: { user: mocks.usuario, $transaction: mocks.transaccion } }));
 vi.mock("@/lib/seguridad/requerir-admin", () => ({
   requerirAdmin: mocks.requerirAdmin,
-  invalidarCacheRol: mocks.invalidarCacheRol,
 }));
 vi.mock("@/lib/revalidar/revalidar-barberos", () => ({ revalidarBarberos: mocks.revalidarBarberos }));
 
@@ -89,5 +89,22 @@ describe("actualizarRolUsuario", () => {
     expect(await actualizarRolUsuario(cuenta.id, "EMPLEADO")).toMatchObject({ error: "No autorizado" });
     expect(await actualizarRolUsuario("", "EMPLEADO")).toMatchObject({ error: "Datos de rol inválidos" });
     expect(mocks.transaccion).not.toHaveBeenCalled();
+  });
+
+  it("rechaza un rol de plataforma enviado por una solicitud manipulada", async () => {
+    expect(await Reflect.apply(actualizarRolUsuario, null, [cuenta.id, "DESARROLLADOR"]))
+      .toMatchObject({ error: "Datos de rol inválidos" });
+    expect(mocks.transaccion).not.toHaveBeenCalled();
+  });
+
+  it("protege las cuentas de plataforma frente a cambios por ID", async () => {
+    mocks.usuario.findUnique.mockResolvedValue({ id: "plataforma", role: "DESARROLLADOR", esInvitado: false });
+
+    await expect(actualizarRolUsuario("plataforma", "USER")).resolves.toMatchObject({ error: "Usuario no encontrado" });
+    await expect(editarDatosUsuario("plataforma", { name: "Nombre", email: "persona@example.com", telefono: "" }))
+      .resolves.toMatchObject({ error: "Usuario no encontrado" });
+    await expect(eliminarUsuario("plataforma")).resolves.toMatchObject({ error: "Usuario no encontrado" });
+    expect(mocks.usuario.update).not.toHaveBeenCalled();
+    expect(mocks.transaccion).toHaveBeenCalledTimes(1);
   });
 });

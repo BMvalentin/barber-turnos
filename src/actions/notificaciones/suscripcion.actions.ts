@@ -1,5 +1,6 @@
 "use server";
 
+import { requerirModulo } from "@/lib/modulos/consultas";
 import { obtenerConfiguracionPush } from "@/lib/notificaciones/configuracion-push";
 import { endpointPush, obtenerHashEndpoint, suscripcionPush } from "@/lib/notificaciones/suscripcion-push";
 import { prisma } from "@/lib/prisma";
@@ -50,13 +51,16 @@ export async function guardarSuscripcionPush(suscripcion: unknown): Promise<Resu
   };
 
   try {
-    try {
-      await prisma.suscripcion_push.upsert({ where, create: { ...where, ...datos }, update: datos, select: { id: true } });
-    } catch (error) {
-      // En MySQL dos altas concurrentes pueden competir por el índice único.
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
-      await prisma.suscripcion_push.update({ where, data: datos, select: { id: true } });
-    }
+    await prisma.$transaction(async (tx) => {
+      await requerirModulo("NOTIFICACIONES_TURNOS", tx);
+      try {
+        await tx.suscripcion_push.upsert({ where, create: { ...where, ...datos }, update: datos, select: { id: true } });
+      } catch (error) {
+        // En MySQL dos altas concurrentes pueden competir por el índice único.
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
+        await tx.suscripcion_push.update({ where, data: datos, select: { id: true } });
+      }
+    });
     return { success: true, activa: true };
   } catch {
     return { success: false, error: "No se pudieron activar las notificaciones. Intentá de nuevo." };

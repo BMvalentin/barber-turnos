@@ -1,5 +1,6 @@
 "use server";
 
+import { ModuloNoDisponibleError, requerirModulo } from "@/lib/modulos/consultas";
 import { prisma } from "@/lib/prisma";
 import { requerirPropietarioOAdmin } from "@/lib/seguridad/requerir-propietario";
 import {
@@ -80,18 +81,21 @@ export async function registrarTransferencia(
       return { success: false, error: "El monto de la transferencia no es válido" };
     }
 
-    const resultado = await prisma.turno.updateMany({
-      where: {
-        id: turnoId,
-        estado: ESTADOS_TURNO[0],
-        estadoPago: turno.estadoPago,
-        metodoPago: turno.metodoPago,
-      },
-      data: {
-        tipoPago,
-        metodoPago: "TRANSFERENCIA",
-        estadoPago: ESTADOS_PAGO[6],
-      },
+    const resultado = await prisma.$transaction(async (tx) => {
+      await requerirModulo("COBROS_ONLINE", tx);
+      return tx.turno.updateMany({
+        where: {
+          id: turnoId,
+          estado: ESTADOS_TURNO[0],
+          estadoPago: turno.estadoPago,
+          metodoPago: turno.metodoPago,
+        },
+        data: {
+          tipoPago,
+          metodoPago: "TRANSFERENCIA",
+          estadoPago: ESTADOS_PAGO[6],
+        },
+      });
     });
     if (resultado.count === 0) {
       return { success: false, error: "Este turno ya no admite transferencias" };
@@ -103,6 +107,7 @@ export async function registrarTransferencia(
 
     return { success: true };
   } catch (error) {
+    if (error instanceof ModuloNoDisponibleError) return { success: false, error: "Los cobros online están deshabilitados." };
     console.error("Error al registrar transferencia:", error);
     return { success: false, error: "No se pudo registrar la transferencia" };
   }

@@ -4,19 +4,19 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { asegurarPerfilBarbero } from "@/lib/barberos/asegurar-perfil-barbero";
 import { revalidatePath } from "next/cache";
-import { invalidarCacheRol, requerirAdmin } from "@/lib/seguridad/requerir-admin";
+import { requerirAdmin } from "@/lib/seguridad/requerir-admin";
 import { revalidarBarberos } from "@/lib/revalidar/revalidar-barberos";
-import { ROLES_USUARIO, type RolUsuario } from "@/types/usuario";
+import { esRolComercial, ROLES_COMERCIALES, type RolComercial } from "@/types/usuario";
 import type { ActionState } from "@/types/action-state";
 
 const esquemaCambioRol = z.object({
   userId: z.string().min(1, "Usuario inválido"),
-  role: z.enum(ROLES_USUARIO),
+  role: z.enum(ROLES_COMERCIALES),
 });
 
 export async function actualizarRolUsuario(
   userId: string,
-  role: RolUsuario,
+  role: RolComercial,
 ): Promise<ActionState> {
   try {
     const sesionAdmin = await requerirAdmin();
@@ -29,7 +29,7 @@ export async function actualizarRolUsuario(
       where: { id: parsed.data.userId },
       select: { id: true, role: true },
     });
-    if (!usuario) return { success: false, error: "Usuario no encontrado" };
+    if (!usuario || !esRolComercial(usuario.role)) return { success: false, error: "Usuario no encontrado" };
 
     if (parsed.data.userId === sesionAdmin.user.id && parsed.data.role !== usuario.role) {
       return { success: false, error: "No podés cambiar tu propio rol" };
@@ -44,7 +44,7 @@ export async function actualizarRolUsuario(
 
     await prisma.$transaction(async (tx) => {
       const cuenta = await tx.user.update({
-        where: { id: usuario.id },
+        where: { id: usuario.id, role: usuario.role },
         data: { role: parsed.data.role },
         select: { id: true, email: true },
       });
@@ -61,7 +61,6 @@ export async function actualizarRolUsuario(
       }
     });
 
-    invalidarCacheRol(parsed.data.userId);
     revalidatePath("/admin/usuarios");
     revalidarBarberos();
     revalidatePath("/admin");

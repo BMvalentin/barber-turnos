@@ -3,9 +3,10 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { invalidarCacheRol, requerirAdmin } from "@/lib/seguridad/requerir-admin";
+import { requerirAdmin } from "@/lib/seguridad/requerir-admin";
 import { revalidarBarberos } from "@/lib/revalidar/revalidar-barberos";
 import type { ActionState } from "@/types/action-state";
+import { esRolComercial, ROLES_COMERCIALES } from "@/types/usuario";
 
 const esquemaUsuarioId = z.string().min(1, "Usuario inválido");
 
@@ -40,7 +41,9 @@ export async function eliminarUsuario(userId: string): Promise<ActionState> {
         where: { id: parsed.data },
         select: { id: true, role: true, esInvitado: true, _count: { select: { turno: true } } },
       });
-      if (!usuario || usuario.esInvitado) throw new EliminacionRechazadaError("Usuario no encontrado");
+      if (!usuario || usuario.esInvitado || !esRolComercial(usuario.role)) {
+        throw new EliminacionRechazadaError("Usuario no encontrado");
+      }
 
       if (usuario._count.turno > 0) {
         throw new EliminacionRechazadaError(
@@ -59,10 +62,9 @@ export async function eliminarUsuario(userId: string): Promise<ActionState> {
       });
       // SlotLock no tiene relación con user: se limpian los bloqueos temporales a mano.
       await tx.slotLock.deleteMany({ where: { userId: usuario.id } });
-      await tx.user.delete({ where: { id: usuario.id } });
+      await tx.user.delete({ where: { id: usuario.id, role: { in: [...ROLES_COMERCIALES] } } });
     }, { maxWait: 10000, timeout: 15000 });
 
-    invalidarCacheRol(parsed.data);
     revalidatePath("/admin/usuarios");
     revalidarBarberos();
     revalidatePath("/admin");

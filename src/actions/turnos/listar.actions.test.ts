@@ -6,6 +6,7 @@ const { findMany, requerirPanel } = vi.hoisted(() => ({
   requerirPanel: vi.fn(),
 }));
 
+vi.mock("@/lib/modulos/consultas", () => ({ requerirModulo: async () => {}, moduloVisible: async () => true }));
 vi.mock("@/lib/prisma", () => ({ prisma: { turno: { findMany } } }));
 vi.mock("@/lib/seguridad/requerir-admin", () => ({ requerirPanel }));
 vi.mock("@/lib/seguridad/requerir-sesion", () => ({ requerirSesion: vi.fn() }));

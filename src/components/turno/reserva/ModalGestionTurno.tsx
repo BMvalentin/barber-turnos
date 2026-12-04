@@ -1,5 +1,6 @@
 "use client";
 
+import { useModulosComerciales } from "@/contextos/modulos-comerciales";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { useFormularioTurno } from "@/hooks/useFormularioTurno";
@@ -87,6 +88,8 @@ export default function ModalGestionTurno({
     vistaAdministrativa,
   });
 
+  const { cobros } = useModulosComerciales();
+
   return (
     <>
       {renderizarDialogo(
@@ -121,7 +124,7 @@ export default function ModalGestionTurno({
         />,
       )}
 
-      {!esEdicion && showPagoModal && turnoCreado &&
+      {cobros && !esEdicion && showPagoModal && turnoCreado &&
         createPortal(
           <div style={ESTILO_TEMAS}>
             <ModalPagoTurno

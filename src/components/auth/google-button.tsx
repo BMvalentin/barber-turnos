@@ -3,11 +3,12 @@ import { googleLoginAction } from "@/actions/sesion/google.actions";
 import BotonSubmitFormStatus from "@/components/ui/boton-submit-form-status";
 import { useConsentimientoLegal } from "@/contextos/ContextoConsentimientoLegal";
 
-export default function GoogleButton() {
+export default function GoogleButton({ destino }: { destino?: string }) {
   const { aceptado } = useConsentimientoLegal();
 
   return (
     <form action={googleLoginAction}>
+      {destino && <input type="hidden" name="destino" value={destino} />}
       <BotonSubmitFormStatus
         deshabilitado={!aceptado}
         texto={

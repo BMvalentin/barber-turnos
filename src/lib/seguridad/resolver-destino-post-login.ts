@@ -1,3 +1,4 @@
+import { moduloVisible } from "@/lib/modulos/consultas";
 import { prisma } from "@/lib/prisma";
 import type { RolUsuario } from "@/types/usuario";
 
@@ -33,6 +34,7 @@ export async function obtenerDestinoPostLogin(
     where: { id: userId },
     select: { role: true, telefono: true },
   });
-  if (!usuario) return RUTA_HOME;
+  if (!usuario) return null;
+  if (usuario.role === "USER" && !(await moduloVisible("RESERVAS_ONLINE"))) return "/dashboard";
   return tienePerfilCompleto(usuario) ? destinoSegunRol(usuario.role) : null;
 }

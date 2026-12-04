@@ -51,6 +51,7 @@ async function crearTurno(
     const usuarioEsAdmin = contextoPanel?.rol === "ADMIN" && Boolean(await requerirAdmin());
     const usuarioEsEmpleado = contextoPanel?.rol === "EMPLEADO";
     const puedeGestionarTurnos = usuarioEsAdmin || usuarioEsEmpleado;
+    if (desdePanel && !puedeGestionarTurnos) return { success: false, error: "No autorizado" };
     const estadoPagoRaw = formData.get("estadoPago");
     const servicioId = formData.get("servicioId");
     const clienteNuevoSolicitado = puedeGestionarTurnos && formData.get("userId") === "nuevo";
@@ -111,6 +112,7 @@ async function crearTurno(
         : ESTADOS_PAGO[0];
     const estadoFinal = estadoPago === ESTADOS_PAGO[1] || estadoPago === ESTADOS_PAGO[2] ? ESTADOS_TURNO[1] : ESTADOS_TURNO[0];
     const resultado = await crearTurnoEnTransaccion({
+      modulo: desdePanel ? "AGENDA_INTERNA" : "RESERVAS_ONLINE",
       servicioId,
       userId: typeof userId === "string" ? userId : null,
       clienteNuevo,

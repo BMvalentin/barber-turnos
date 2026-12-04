@@ -1,5 +1,7 @@
 "use server";
 
+import { serializarTurno } from "@/lib/serializar-turno-con-detalle";
+import { congelarComision } from "@/lib/finanzas/eventos-turno";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { requerirAdmin } from "@/lib/seguridad/requerir-admin";
@@ -18,9 +20,11 @@ export async function completedTurno(
     const sesion = await requerirAdmin();
     if (!sesion) return { success: false, error: "No autorizado" };
 
-    const turno = await prisma.turno.update({
-      where: { id, estado: ESTADOS_TURNO[1] },
-      data: { estado: ESTADOS_TURNO[2], claveSlot: null },
+    const turno = await prisma.$transaction(async (tx) => {
+      const completado = await tx.turno.update({ where: { id, estado: ESTADOS_TURNO[1] },
+        data: { estado: ESTADOS_TURNO[2], claveSlot: null }, include: { barbero: { select: { porcentajeGanancia: true } } } });
+      const { barbero, ...turno } = completado;
+      return congelarComision(tx, turno, barbero.porcentajeGanancia);
     });
 
     revalidateTag("turnos-global");
@@ -29,14 +33,7 @@ export async function completedTurno(
     revalidatePath("/dashboard");
     revalidatePath("/admin/turno");
 
-    return {
-      success: true,
-      data: {
-        ...turno,
-        precioCongelado: Number(turno.precioCongelado),
-        seniaCongelada: Number(turno.seniaCongelada),
-      },
-    };
+    return { success: true, data: serializarTurno(turno) };
   } catch (error) {
     if (typeof error === "object" && error !== null && "code" in error && error.code === "P2025") {
       return { success: false, error: "El turno no existe o no está confirmado" };

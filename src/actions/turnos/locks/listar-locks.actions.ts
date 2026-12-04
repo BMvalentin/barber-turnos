@@ -2,16 +2,19 @@
 
 import { cachearConsulta } from "@/lib/cache";
 import { prisma } from "@/lib/prisma";
-import { requerirSesion } from "@/lib/seguridad/requerir-sesion";
+import { autorizarCanalReserva } from "@/lib/turnos/canal-reserva";
+import { requerirModulo } from "@/lib/modulos/consultas";
 import { obtenerRangoDelDia } from "@/lib/utils/obtener-rango-del-dia";
 
 export async function listarLocksDelDia(
   barberoId: string,
-  fecha: string
+  fecha: string,
+  manual = false
 ): Promise<{ success: boolean; data?: string[]; error?: string }> {
   try {
-    const sesion = await requerirSesion();
-    if (!sesion) return { success: false, error: "No autorizado" };
+    const canal = await autorizarCanalReserva(manual, barberoId);
+    if (!canal) return { success: false, error: "No autorizado" };
+    await requerirModulo(canal.modulo);
 
     if (!barberoId || !fecha) {
       return { success: false, error: "Faltan parámetros" };
@@ -42,7 +45,7 @@ export async function listarLocksDelDia(
 
     const locks = await obtenerLocksCacheados();
     const data = locks
-      .filter((l) => l.userId !== sesion.user.id)
+      .filter((l) => l.userId !== canal.sesion.user.id)
       .map((l) => l.slot);
 
     return { success: true, data };

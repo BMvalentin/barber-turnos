@@ -26,13 +26,14 @@ interface OpcionesDisponibilidadHorarios {
   sessionId?: string;
   userId?: string;
   activo?: boolean;
+  manual?: boolean;
 }
 
 /**
  * Hook del seleccionador de horarios: estado de la fecha, los días del mes,
  * los slots horarios y la selección con locks en tiempo real.
  */
-export function useDisponibilidadHorarios({ duracion, barberoId, barberos, turnoInicial, usuarioId, defaultValue, sessionId = "no-session", userId = "no-user", activo = true }: OpcionesDisponibilidadHorarios) {
+export function useDisponibilidadHorarios({ duracion, barberoId, barberos, turnoInicial, usuarioId, defaultValue, sessionId = "no-session", userId = "no-user", activo = true, manual = false }: OpcionesDisponibilidadHorarios) {
   const [fecha, setFecha] = useState<Date | undefined>(() => defaultValue ? parseISO(obtenerFechaSola(defaultValue)) : undefined);
   const [mesVisible, setMesVisible] = useState(() => parseISO(obtenerFechaSola(defaultValue ?? new Date())));
   const [estadoMes, setEstadoMes] = useState<{
@@ -48,7 +49,7 @@ export function useDisponibilidadHorarios({ duracion, barberoId, barberos, turno
   const obtenerExclusion = useCallback((mes: string, id: string) =>
     turnoId && usuarioId && mes === mesInicial && id === barberoInicialId ? { turnoId, usuarioId } : undefined,
   [barberoInicialId, mesInicial, turnoId, usuarioId]);
-  const claveMes = barberoId ? claveDisponibilidad(mesVisibleStr, barberoId, obtenerExclusion(mesVisibleStr, barberoId)) : "";
+  const claveMes = barberoId ? claveDisponibilidad(mesVisibleStr, barberoId, obtenerExclusion(mesVisibleStr, barberoId), manual) : "";
   const capacidadMes = leerDisponibilidadEnMemoria(claveMes)?.capacidad ?? (estadoMes?.clave === claveMes ? estadoMes.capacidad : undefined);
   const errorConsulta = estadoMes?.clave === claveMes && !capacidadMes;
   const hayServicio = Boolean(duracion && duracion > 0);
@@ -80,6 +81,7 @@ export function useDisponibilidadHorarios({ duracion, barberoId, barberos, turno
     sessionId,
     userId,
     activo,
+    manual,
     consultarDia: fechaDelMesVisible && hayServicio,
   });
 
@@ -101,9 +103,9 @@ export function useDisponibilidadHorarios({ duracion, barberoId, barberos, turno
   useEffect(() => {
     if (!activo) return;
     const barberosSinExclusion = barberos.filter((id) => !obtenerExclusion(mesVisibleStr, id));
-    void precargarDisponibilidadMensual(mesVisibleStr, barberosSinExclusion);
-    void precargarDisponibilidadMensual(format(addMonths(parseISO(`${mesVisibleStr}-01`), 1), "yyyy-MM"), barberos);
-  }, [activo, barberos, mesVisibleStr, obtenerExclusion]);
+    void precargarDisponibilidadMensual(mesVisibleStr, barberosSinExclusion, manual);
+    void precargarDisponibilidadMensual(format(addMonths(parseISO(`${mesVisibleStr}-01`), 1), "yyyy-MM"), barberos, manual);
+  }, [activo, barberos, mesVisibleStr, obtenerExclusion, manual]);
 
   useEffect(() => {
     if (!activo || !barberoId) return;
@@ -111,7 +113,7 @@ export function useDisponibilidadHorarios({ duracion, barberoId, barberos, turno
     let temporizador: ReturnType<typeof setTimeout> | undefined;
     const exclusion = obtenerExclusion(mesVisibleStr, barberoId);
     const consultar = async () => {
-      const entrada = await consultarDisponibilidadMensual(mesVisibleStr, barberoId, exclusion);
+      const entrada = await consultarDisponibilidadMensual(mesVisibleStr, barberoId, exclusion, false, manual);
       if (!vigente) return;
       setEstadoMes({ clave: claveMes, capacidad: entrada?.capacidad });
       if (entrada) temporizador = setTimeout(consultar, Math.max(0, entrada.venceEn - Date.now()));
@@ -121,11 +123,11 @@ export function useDisponibilidadHorarios({ duracion, barberoId, barberos, turno
       vigente = false;
       clearTimeout(temporizador);
     };
-  }, [activo, barberoId, claveMes, mesVisibleStr, obtenerExclusion, revision]);
+  }, [activo, barberoId, claveMes, mesVisibleStr, obtenerExclusion, revision, manual]);
 
   const reintentarConsulta = () => {
     if (!barberoId) return;
-    void consultarDisponibilidadMensual(mesVisibleStr, barberoId, obtenerExclusion(mesVisibleStr, barberoId), true);
+    void consultarDisponibilidadMensual(mesVisibleStr, barberoId, obtenerExclusion(mesVisibleStr, barberoId), true, manual);
     setEstadoMes(null);
     setRevision((actual) => actual + 1);
   };
@@ -135,7 +137,7 @@ export function useDisponibilidadHorarios({ duracion, barberoId, barberos, turno
     const mes = dia.slice(0, 7);
     const exclusion = obtenerExclusion(mes, id);
     invalidarDisponibilidadLocal(id, dia);
-    void consultarDisponibilidadMensual(mes, id, exclusion, true);
+    void consultarDisponibilidadMensual(mes, id, exclusion, true, manual);
     if (id !== barberoId) return;
     if (slotSeleccionado === horario) {
       unlockSlot();
@@ -146,7 +148,7 @@ export function useDisponibilidadHorarios({ duracion, barberoId, barberos, turno
       setEstadoMes(null);
       setRevision((actual) => actual + 1);
     }
-  }, [barberoId, fechaStr, mesVisibleStr, obtenerExclusion, refrescarLocks, slotSeleccionado, unlockSlot]);
+  }, [barberoId, fechaStr, mesVisibleStr, obtenerExclusion, refrescarLocks, slotSeleccionado, unlockSlot, manual]);
 
   const validarHorarioParaServicio = (duracionNueva?: number) => {
     if (!fechaStr || !slotSeleccionado || !barberoId) return;

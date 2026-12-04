@@ -1,3 +1,6 @@
+import ResumenLiquidacionesInicio from "@/components/finanzas/ResumenLiquidacionesInicio";
+import ResumenMovimientosInicio from "@/components/finanzas/ResumenMovimientosInicio";
+import { moduloVisible } from "@/lib/modulos/consultas";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Scissors } from "lucide-react";
@@ -16,6 +19,33 @@ export default async function AdminDashboard({ searchParams }: {
 }) {
   const [contexto, { periodo: periodoSolicitado }] = await Promise.all([requerirPanel(), searchParams]);
   if (!contexto) redirect("/dashboard");
+
+  const liquidaciones = await moduloVisible("LIQUIDACIONES_EMPLEADOS");
+  const movimientos = contexto.rol === "ADMIN" && await moduloVisible("MOVIMIENTOS");
+  const accesosHistoricos = (contexto.rol === "ADMIN" || !liquidaciones) && <nav aria-label="Operaciones pendientes e historial" className="flex flex-wrap gap-2">
+    {contexto.rol === "ADMIN" && <Link href="/admin/turno/pendientes" className="admin-control">Turnos por resolver</Link>}
+    {contexto.rol === "ADMIN" && !movimientos && <Link href="/admin/movimientos" className="admin-control">Historial de movimientos</Link>}
+    {!liquidaciones && <Link href={contexto.rol === "EMPLEADO" ? "/admin/mis-liquidaciones" : "/admin/liquidaciones"} className="admin-control">
+      {contexto.rol === "EMPLEADO" ? "Mi historial de liquidaciones" : "Historial de liquidaciones"}
+    </Link>}
+  </nav>;
+  if (!(await moduloVisible("AGENDA_INTERNA"))) {
+    return (
+      <div className="admin-pagina">
+        <header className="admin-encabezado"><div><h1>Inicio</h1><p>Administrá las cuentas y el perfil del comercio.</p></div></header>
+        <nav aria-label="Accesos del panel" className="flex flex-wrap gap-2">
+          <Link href="/admin/barbero/perfil" className="admin-control">Mi perfil</Link>
+          {contexto.rol === "ADMIN" && <>
+            <Link href="/admin/usuarios" className="admin-control">Usuarios</Link>
+            <Link href="/admin/config" className="admin-control">Configuración</Link>
+          </>}
+        </nav>
+        {accesosHistoricos}
+        {movimientos && <ResumenMovimientosInicio />}
+        {liquidaciones && <ResumenLiquidacionesInicio contexto={contexto} />}
+      </div>
+    );
+  }
 
   const periodo = leerPeriodoVentas(periodoSolicitado);
   const ahora = new Date();
@@ -49,6 +79,9 @@ export default async function AdminDashboard({ searchParams }: {
         </nav>
       </header>
 
+      {accesosHistoricos}
+      {movimientos && <ResumenMovimientosInicio />}
+      {liquidaciones && <ResumenLiquidacionesInicio contexto={contexto} />}
       <div className="grid gap-2.5">
         <div className={`grid gap-4 ${propio && equipo ? "@min-[48rem]:grid-cols-2" : ""}`}>
           {propio && <ResumenVentas titulo="Mis ventas" ventas={propio.ventas} ganancia={propio.ganancia} />}

@@ -1,7 +1,9 @@
+import { importeFinanciero } from "@/lib/finanzas/moneda";
+import { registrarReversionMP } from "@/lib/finanzas/eventos-turno";
 import { Payment } from "mercadopago";
 import { z } from "zod";
 import { confirmarTurnoPorPago, type ResultadoConfirmacionPago } from "@/lib/confirmar-turno-por-pago";
-import { ESTADOS_PAGO, ESTADOS_TURNO } from "@/lib/constants";
+import { ESTADOS_PAGO, ESTADOS_PAGO_ACREDITADOS, ESTADOS_TURNO } from "@/lib/constants";
 import { prisma } from "@/lib/prisma";
 import { revalidarCacheTurno } from "@/lib/revalidar/revalidar-cache-turno";
 import { obtenerFechaSola } from "@/lib/utils/obtener-fecha-sola";
@@ -12,13 +14,17 @@ const idApi = z.union([esquemaIdPago, z.number().int().positive().transform(Stri
 const estadosEnProceso = ["pending", "in_process", "authorized", "in_mediation"];
 const estadosTerminales = ["rejected", "cancelled", "canceled", "refunded", "charged_back"];
 const opcionesConsulta = { timeout: 3000 };
+const importeApi = z.number().nonnegative().max(999_999_999_999).refine((importe) => Number(importe.toFixed(2)) === importe);
+const centavosApi = (importe: number) => importeFinanciero.parse(importe.toFixed(2));
 
 const esquemaPago = z.object({
   id: idApi,
   external_reference: esquemaIdTurno,
   status: z.string().min(1),
   currency_id: z.literal("ARS"),
-  transaction_amount: z.number().positive(),
+  transaction_amount: importeApi.refine((importe) => importe > 0),
+  transaction_amount_refunded: importeApi.nullish(),
+  fee_details: z.array(z.object({ type: z.string().optional(), fee_payer: z.string().optional(), amount: importeApi.optional() })).nullish(),
   metadata: z.object({ tipoPago: z.string().optional(), tipo_pago: z.string().optional() }).nullish(),
 });
 
@@ -60,14 +66,25 @@ export async function procesarPagoTurno(
 
   const pago = datos.data;
   if (pago.status === "approved") {
-    return confirmarTurnoPorPago({
+    const comisiones = pago.fee_details?.filter((detalle) => detalle.type === "mercadopago_fee" && detalle.fee_payer === "collector");
+    const resultado = await confirmarTurnoPorPago({
       turnoId: pago.external_reference,
       estadoPago: pago.status,
       referencia: pago.external_reference,
       montoPago: pago.transaction_amount,
       paymentId: pago.id,
+      comisionProveedor: comisiones?.length && comisiones.every(({ amount }) => amount !== undefined)
+        ? comisiones.reduce((total, { amount }) => total + centavosApi(amount ?? 0), BigInt(0)) : undefined,
       tipoPago: pago.metadata?.tipo_pago ?? pago.metadata?.tipoPago,
     });
+    const devuelto = pago.transaction_amount_refunded ?? 0;
+    if (resultado.ok && devuelto > 0 && devuelto <= pago.transaction_amount) {
+      await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM turno WHERE id = ${pago.external_reference} FOR UPDATE`;
+        await registrarReversionMP(tx, pago.external_reference, pago.id, "refunded", devuelto);
+      });
+    }
+    return resultado;
   }
 
   const turno = await prisma.turno.findUnique({
@@ -111,14 +128,23 @@ export async function procesarPagoTurno(
     cambios = resultado.count;
 
     if (esDevolucion) {
-      const cancelados = await prisma.turno.updateMany({
-        where: {
-          id: turno.id,
-          metodoPago: "MERCADO_PAGO",
-          mpPaymentId: pago.id,
-          estado: { in: [ESTADOS_TURNO[1], ESTADOS_TURNO[2]] },
-        },
-        data: { estado: ESTADOS_TURNO[3], estadoPago, claveSlot: null },
+      const cancelados = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM \`turno\` WHERE id = ${turno.id} FOR UPDATE`;
+        const resultado = await tx.turno.updateMany({
+          where: {
+            id: turno.id,
+            metodoPago: "MERCADO_PAGO",
+            mpPaymentId: pago.id,
+            OR: [
+              { estado: { in: [ESTADOS_TURNO[1], ESTADOS_TURNO[2]] } },
+              { estado: ESTADOS_TURNO[3], estadoPago: { in: [...ESTADOS_PAGO_ACREDITADOS] } },
+            ],
+          },
+          data: { estado: ESTADOS_TURNO[3], estadoPago, claveSlot: null },
+        });
+        await registrarReversionMP(tx, turno.id, pago.id, pago.status === "charged_back" ? "charged_back" : "refunded",
+          pago.status === "charged_back" ? pago.transaction_amount : (pago.transaction_amount_refunded || pago.transaction_amount));
+        return resultado;
       });
       cambios += cancelados.count;
     }

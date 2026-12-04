@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { useModulosComerciales } from "@/contextos/modulos-comerciales";
 import { useTransition } from "react";
 import { Clock } from "lucide-react";
 import BadgeEstadoTurno from "./BadgeEstadoTurno";
@@ -151,9 +153,13 @@ export default function TurnoRow({
       )}
     </>
   );
+  const { cobros } = useModulosComerciales();
   const acciones = (
     <>
-      {esDueno && datosTransferencia && (
+      {esAdminUsuario && cobros && turno.estado === "PENDIENTE" && (
+        <Link href={`/pago/turno/${turno.id}`} className="admin-control">Abrir cobro online</Link>
+      )}
+      {esDueno && cobros && datosTransferencia && (
         <PagoPendienteTurno
           turno={turno}
           whatsappPhone={whatsappPhone}
