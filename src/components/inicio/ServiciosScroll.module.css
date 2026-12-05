@@ -1,0 +1,262 @@
+.seccion {
+  position: relative;
+  scroll-margin-top: 4rem;
+  background: var(--page-bg);
+}
+
+.marco {
+  position: relative;
+  display: flex;
+  overflow: visible;
+}
+
+.marcoActivo {
+  position: sticky;
+  top: 0;
+  min-height: 100svh;
+  align-items: center;
+  overflow: hidden;
+}
+
+.contenido {
+  width: 100%;
+  padding-block: clamp(2.5rem, 7vh, 5rem);
+}
+
+.encabezado {
+  margin: 0 auto clamp(1.75rem, 4vh, 3rem);
+  padding-inline: clamp(1.25rem, 7vw, 7rem);
+}
+
+.titulo {
+  margin: 0;
+  font-size: clamp(2.25rem, 5.6vw, 5.25rem);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 0.98;
+}
+
+.titulo span {
+  color: var(--page-primary-tinta);
+  font-style: italic;
+  font-weight: 500;
+}
+
+.pista {
+  width: 100%;
+  overflow: hidden;
+  padding-inline: clamp(1.25rem, 7vw, 7rem) 13vw;
+  scrollbar-width: none;
+}
+
+.pistaActiva {
+  overflow: hidden;
+}
+
+.pista::-webkit-scrollbar {
+  display: none;
+}
+
+.pista:focus-visible {
+  outline: 2px solid var(--page-focus-ring);
+  outline-offset: -2px;
+}
+
+.fila {
+  display: flex;
+  width: max-content;
+  gap: clamp(1rem, 2.2vw, 2rem);
+  will-change: transform;
+}
+
+.tarjeta {
+  width: clamp(18rem, 34vw, 28rem);
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--admin-surface);
+}
+
+.imagen {
+  position: relative;
+  aspect-ratio: 1.08;
+  overflow: hidden;
+  background: var(--admin-item);
+}
+
+.imagen::after {
+  position: absolute;
+  inset: 48% 0 0;
+  background: linear-gradient(transparent, rgb(0 0 0 / 32%));
+  content: "";
+  pointer-events: none;
+}
+
+.foto {
+  object-fit: cover;
+}
+
+.detalle {
+  display: flex;
+  min-height: 7rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.15rem 1.3rem;
+}
+
+.nombre {
+  margin: 0;
+  font-size: clamp(1.05rem, 1.6vw, 1.45rem);
+  font-weight: 600;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.precio {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0.25rem 0.55rem;
+  color: var(--page-primary-sobre-oscuro);
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.precio s {
+  color: var(--admin-texto-secundario);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.descuento {
+  border: 1px solid var(--page-separador);
+  border-radius: 999px;
+  padding: 0.12rem 0.4rem;
+  color: var(--admin-texto-primario);
+  font-size: 0.7rem;
+}
+
+.progreso {
+  width: min(13rem, 30vw);
+  height: 2px;
+  margin: clamp(1.5rem, 3vh, 2.5rem) clamp(1.25rem, 7vw, 7rem) 0 auto;
+  overflow: hidden;
+  background: var(--page-separador);
+  transform-origin: left center;
+}
+
+.progreso span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--page-primary);
+  transform-origin: left center;
+}
+
+.pistaTactil {
+  margin: 1rem clamp(1.25rem, 7vw, 7rem) 0;
+  color: var(--admin-texto-secundario);
+  font-size: 0.85rem;
+}
+
+.pistaTactil span {
+  margin-left: 0.35rem;
+  color: var(--page-primary-tinta);
+}
+
+@media (max-width: 767px) {
+  .marco:not(.marcoActivo) {
+    position: relative;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .contenido {
+    padding-block: 3.5rem;
+  }
+
+  .encabezado {
+    margin-bottom: 1.75rem;
+    padding-inline: 1.25rem;
+  }
+
+  .pista {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    padding-inline: 1.25rem;
+    scroll-padding-inline: 1.25rem;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .pistaActiva {
+    overflow: hidden;
+    scroll-snap-type: none;
+  }
+
+  .fila {
+    gap: 0.9rem;
+  }
+
+  .tarjeta {
+    width: min(82vw, 25rem);
+    scroll-snap-align: start;
+  }
+
+  .imagen {
+    aspect-ratio: 0.9;
+  }
+
+  .detalle {
+    min-height: 6rem;
+    padding: 1rem;
+  }
+
+  .marcoActivo .contenido {
+    padding-block: 1rem;
+  }
+
+  .marcoActivo .encabezado {
+    margin-bottom: 1rem;
+  }
+
+  .marcoActivo .tarjeta {
+    width: min(82vw, 52svh);
+    scroll-snap-align: none;
+  }
+
+  .marcoActivo .imagen {
+    aspect-ratio: 1.08;
+  }
+
+  .marcoActivo .progreso {
+    margin-top: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marco:not(.marcoActivo) {
+    position: relative;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .pista {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .tarjeta {
+    scroll-snap-align: start;
+  }
+
+  .fila {
+    will-change: auto;
+  }
+}

@@ -10,7 +10,7 @@ export function Footer({ barberiaNombre, logoUrl, descripcion, localidad, instag
   return (
     <footer className="relative w-full border-t border-[var(--page-separador)] bg-[var(--page-bg)] pt-10 pb-6 sm:pt-14">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.4fr_0.8fr_1.1fr_1fr]">
+        <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2 lg:grid-cols-[1.4fr_0.8fr_1.1fr_1fr]">
           <MarcaFooter barberiaNombre={barberiaNombre} logoUrl={logoUrl} descripcion={descripcion} />
           <NavegacionFooter />
           <ContactoFooter direccion={direccion} ciudad={ciudad} telefono={telefono} email={email} whatsapp={whatsapp} instagram={instagram} />
@@ -22,7 +22,7 @@ export function Footer({ barberiaNombre, logoUrl, descripcion, localidad, instag
           </p>
           <a href="https://logabyte.com.ar" target="_blank" rel="noopener noreferrer" className="control-publico inline-flex min-h-11 items-center gap-2 rounded-md bg-[var(--admin-surface)] px-3 text-xs text-[var(--admin-texto-primario)] transition-colors hover:bg-[var(--admin-item)]">
             <Code2 className="size-4" aria-hidden="true" />
-            <span>Creado por <strong className="font-semibold">Logabyte</strong></span>
+            <span className="font-semibold">Logabyte</span>
           </a>
           {localidad && <p className="text-center text-xs text-[var(--admin-texto-muted)] sm:justify-self-end sm:text-right">Barbería en {ciudad ?? localidad}.</p>}
         </div>
