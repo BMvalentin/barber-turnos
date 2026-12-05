@@ -1,4 +1,3 @@
-import { requerirModulo } from "@/lib/modulos/consultas";
 import { NextRequest, NextResponse } from "next/server";
 import { requerirAdmin } from "@/lib/seguridad/requerir-admin";
 import { conectarCuentaMP } from "@/lib/mercadopago/conectar-cuenta";
@@ -16,7 +15,6 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    await requerirModulo("COBROS_ONLINE");
     const codigo = req.nextUrl.searchParams.get("code");
     const estadoRecibido = req.nextUrl.searchParams.get("state");
     const estadoGuardado = req.cookies.get("mp_oauth_state")?.value;

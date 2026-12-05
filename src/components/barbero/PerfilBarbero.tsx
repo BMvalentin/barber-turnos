@@ -11,7 +11,6 @@ import { formatearNombreDia, obtenerHorariosPorDia } from "./horarios-barbero";
 import type { BarberoListado, DiaLaboral, ServicioOpcion } from "@/types/barbero";
 
 type Props = {
-  agenda?: boolean;
   barbero: BarberoListado;
   servicios: ServicioOpcion[];
   diasLaborales: DiaLaboral[];
@@ -20,7 +19,7 @@ type Props = {
   perfilPropio?: boolean;
 };
 
-export default function PerfilBarbero({ agenda = true, barbero, servicios, diasLaborales, pendientes = [], esEmpleado = false, perfilPropio = false }: Props) {
+export default function PerfilBarbero({ barbero, servicios, diasLaborales, pendientes = [], esEmpleado = false, perfilPropio = false }: Props) {
   const [modalAbierto, establecerModalAbierto] = useState(false);
   const horarios = obtenerHorariosPorDia(barbero.horarios);
   const nombre = obtenerNombreProfesional(barbero.nombre) ?? "Perfil por completar";
@@ -53,7 +52,7 @@ export default function PerfilBarbero({ agenda = true, barbero, servicios, diasL
         </button>
       </section>
 
-      {agenda && <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
         <section className="admin-card space-y-3 p-4 sm:p-5">
           <h2 className="flex items-center gap-2 text-base font-semibold">
             <Scissors aria-hidden="true" className="size-4 text-[var(--page-primary-tinta)]" />
@@ -99,10 +98,10 @@ export default function PerfilBarbero({ agenda = true, barbero, servicios, diasL
             <p className="border-t border-[var(--admin-border)] p-4 text-sm text-[var(--admin-texto-muted)] sm:px-5">Todavía no configuraste tu disponibilidad.</p>
           )}
         </section>
-      </div>}
+      </div>
 
       {modalAbierto ? (
-        <EditBarberoModal agenda={agenda}
+        <EditBarberoModal
           barbero={barbero}
           servicios={servicios}
           diasLaborales={diasLaborales}

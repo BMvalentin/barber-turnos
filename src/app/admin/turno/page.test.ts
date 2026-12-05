@@ -4,12 +4,10 @@ import AdminTurnoPage from "./page";
 
 const mocks = vi.hoisted(() => ({
   requerirPanel: vi.fn(),
-  moduloVisible: vi.fn(),
   obtenerBarberoPropioParaAgenda: vi.fn(),
   obtenerBarberosFiltroTurnos: vi.fn(),
 }));
 
-vi.mock("@/lib/modulos/consultas", () => ({ moduloVisible: mocks.moduloVisible }));
 vi.mock("next/navigation", () => ({ redirect: (ruta: string) => { throw new Error(ruta); } }));
 vi.mock("@/components/turno/gestion/TurnoManager", () => ({ default: vi.fn() }));
 vi.mock("@/lib/seguridad/requerir-admin", () => ({ requerirPanel: mocks.requerirPanel }));
@@ -25,7 +23,6 @@ const administrador = { id: "perfil-admin", nombre: "Profesional administrador",
 describe("agenda administrativa", () => {
   beforeEach(() => {
     vi.stubGlobal("React", React);
-    mocks.moduloVisible.mockResolvedValue(true);
     mocks.obtenerBarberosFiltroTurnos.mockClear();
     mocks.requerirPanel.mockResolvedValue({
       rol: "ADMIN",
@@ -38,9 +35,9 @@ describe("agenda administrativa", () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it("restringe la ruta directa de Agenda sin cargar el equipo si está deshabilitada", async () => {
-    mocks.moduloVisible.mockResolvedValue(false);
-    await expect(AdminTurnoPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("/admin");
+  it("restringe la ruta de Agenda para personas sin acceso al panel", async () => {
+    mocks.requerirPanel.mockResolvedValue(null);
+    await expect(AdminTurnoPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("/dashboard");
     expect(mocks.obtenerBarberosFiltroTurnos).not.toHaveBeenCalled();
   });
 

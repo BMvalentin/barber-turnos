@@ -7,6 +7,7 @@ const idFiltro = z.string().max(191).catch("");
 const filtros = z.object({
   desde: fechaCivil.catch(""), hasta: fechaCivil.catch(""), buscar: z.string().trim().max(100).catch(""),
   categoria: idFiltro, medio: idFiltro, actor: idFiltro,
+  caja: z.uuid().or(z.literal("")).catch(""),
   tipo: z.enum(["INGRESO", "EGRESO"]).optional().catch(undefined), origen: z.enum(["MANUAL", "TURNO", "LIQUIDACION"]).optional().catch(undefined),
   pagina: z.coerce.number().int().min(1).max(10000).catch(1),
 });
@@ -34,7 +35,7 @@ export async function consultarHistorialMovimientos(entrada: unknown) {
   const where = {
     fecha: rangoFinanciero(consulta.desde || undefined, consulta.hasta || undefined),
     tipo: consulta.tipo, origen: consulta.origen, categoriaId: consulta.categoria || undefined,
-    medioId: consulta.medio || undefined, actorId: consulta.actor || undefined,
+    medioId: consulta.medio || undefined, actorId: consulta.actor || undefined, cajaId: consulta.caja || undefined,
     OR: consulta.buscar ? [{ descripcion: { contains: consulta.buscar } }, { observaciones: { contains: consulta.buscar } }] : undefined,
   } satisfies Prisma.movimientoWhereInput;
   const porPagina = 20;

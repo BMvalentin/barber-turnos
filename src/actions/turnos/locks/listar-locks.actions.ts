@@ -3,7 +3,6 @@
 import { cachearConsulta } from "@/lib/cache";
 import { prisma } from "@/lib/prisma";
 import { autorizarCanalReserva } from "@/lib/turnos/canal-reserva";
-import { requerirModulo } from "@/lib/modulos/consultas";
 import { obtenerRangoDelDia } from "@/lib/utils/obtener-rango-del-dia";
 
 export async function listarLocksDelDia(
@@ -14,7 +13,6 @@ export async function listarLocksDelDia(
   try {
     const canal = await autorizarCanalReserva(manual, barberoId);
     if (!canal) return { success: false, error: "No autorizado" };
-    await requerirModulo(canal.modulo);
 
     if (!barberoId || !fecha) {
       return { success: false, error: "Faltan parámetros" };

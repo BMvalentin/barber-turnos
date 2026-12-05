@@ -3,7 +3,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requerirAdmin } from "@/lib/seguridad/requerir-admin";
-import { moduloVisible } from "@/lib/modulos/consultas";
 import { completedTurno } from "@/actions/turnos/completar.actions";
 import { confirmarTurno } from "@/actions/turnos/confirmar.actions";
 import { cancelTurno } from "@/actions/sesion/cancelar-turno.actions";
@@ -38,14 +37,13 @@ export default async function TurnosPendientesPage({ searchParams }: {
   searchParams: Promise<{ resultado?: string | string[]; despues?: string | string[] }>;
 }) {
   if (!(await requerirAdmin())) redirect("/admin");
-  const agenda = await moduloVisible("AGENDA_INTERNA");
   const { resultado, despues } = await searchParams;
   const cursor = typeof despues === "string" && despues.length <= 191 ? despues : undefined;
   const acreditadosCancelados = {
     estado: "CANCELADO", metodoPago: "MERCADO_PAGO", estadoPago: { in: ["SEÑADO", "PAGADO", "APROBADO"] },
   } satisfies Prisma.turnoWhereInput;
   const turnos = await prisma.turno.findMany({
-    where: agenda ? acreditadosCancelados : { OR: [acreditadosCancelados, { estado: { in: ["PENDIENTE", "CONFIRMADO"] } }] },
+    where: acreditadosCancelados,
     orderBy: [{ horarioReservado: "asc" }, { id: "asc" }],
     ...(cursor && { cursor: { id: cursor }, skip: 1 }),
     take: 26,
@@ -54,7 +52,7 @@ export default async function TurnosPendientesPage({ searchParams }: {
 
   return (
     <section className="admin-pagina">
-      <header className="admin-encabezado"><div><h1>Turnos por resolver</h1><p>{agenda ? "Revisá los cobros acreditados en turnos cancelados." : "Gestioná los compromisos existentes mientras la Agenda está deshabilitada."}</p></div></header>
+      <header className="admin-encabezado"><div><h1>Turnos por resolver</h1><p>Revisá los cobros acreditados en turnos cancelados.</p></div></header>
       {resultado === "guardado" && <p role="status">El turno se actualizó.</p>}
       {resultado === "error" && <p role="alert">No se pudo aplicar el cambio. Revisá el estado actual del turno.</p>}
       {!turnos.length && <p>No hay turnos por resolver en esta página.</p>}

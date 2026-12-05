@@ -1,6 +1,5 @@
 "use server";
 
-import { requerirModulo } from "@/lib/modulos/consultas";
 import { prisma } from "@/lib/prisma";
 import { servicioSchema } from "@/lib/servicios-zod";
 import { exigirAdmin } from "@/lib/seguridad/exigir-admin";
@@ -16,7 +15,6 @@ const actualizarServicioBase = async (
   formData: FormData,
 ): Promise<ActionState<ServicioCreado>> => {
   try {
-    await requerirModulo("AGENDA_INTERNA");
     const id = formData.get("id") as string;
 
     if (!id) {

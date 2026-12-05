@@ -1,6 +1,7 @@
 import PaginaIngreso from "@/components/auth/PaginaIngreso";
-import { moduloVisible } from "@/lib/modulos/consultas";
+import { redirigirSesionIniciada } from "@/lib/seguridad/resolver-destino-post-login";
 
 export default async function LoginPage() {
-  return <PaginaIngreso reservas={await moduloVisible("RESERVAS_ONLINE")} />;
+  await redirigirSesionIniciada();
+  return <PaginaIngreso />;
 }

@@ -9,10 +9,10 @@ export function idBloqueoReserva(sessionId: unknown, manual: boolean): string | 
 export async function autorizarCanalReserva(manual: boolean, barberoId?: string) {
   if (manual === false) {
     const sesion = await requerirSesion();
-    return sesion ? { sesion, modulo: "RESERVAS_ONLINE" as const } : null;
+    return sesion ? { sesion } : null;
   }
   if (manual !== true) return null;
   const panel = await requerirPanel();
   if (!panel || (barberoId && panel.rol === "EMPLEADO" && panel.barberoId !== barberoId)) return null;
-  return { sesion: panel.session, modulo: "AGENDA_INTERNA" as const, barberoPropio: panel.rol === "EMPLEADO" ? panel.barberoId ?? "" : undefined };
+  return { sesion: panel.session, barberoPropio: panel.rol === "EMPLEADO" ? panel.barberoId ?? "" : undefined };
 }

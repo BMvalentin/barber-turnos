@@ -1,6 +1,5 @@
 "use client";
 
-import { useModulosComerciales } from "@/contextos/modulos-comerciales";
 import Image from "next/image";
 import Link from "next/link";
 import { PanelLeftClose, PanelLeftOpen, Scissors } from "lucide-react";
@@ -30,9 +29,8 @@ function adaptarEntrada(entrada: EntradaNavegacion, rol: RolPanel, visible: (ite
   };
 }
 
-function obtenerNavegacionVisible(rol: RolPanel, modulos: ReturnType<typeof useModulosComerciales> & { agenda: boolean; reservas: boolean }) {
-  const visible = (item: ItemNavegacion) => (!item.roles || item.roles.includes(rol)) &&
-    (!item.requiere || (item.requiere === "finanzas" ? modulos.movimientos || modulos.liquidaciones : modulos[item.requiere]));
+function obtenerNavegacionVisible(rol: RolPanel) {
+  const visible = (item: ItemNavegacion) => !item.roles || item.roles.includes(rol);
   return GRUPOS_NAVEGACION.map((grupo) => ({
     ...grupo,
     titulo: grupo.tituloPorRol?.[rol] ?? grupo.titulo,
@@ -54,8 +52,6 @@ interface AdminSidebarProps {
   alCerrar?: () => void;
   config?: { name?: string | null; logo?: string | null } | null;
   rol: RolPanel;
-  agenda: boolean;
-  reservas: boolean;
 }
 
 export function MarcaPanel({ config }: Pick<AdminSidebarProps, "config">) {
@@ -75,9 +71,8 @@ export function MarcaPanel({ config }: Pick<AdminSidebarProps, "config">) {
   );
 }
 
-export default function AdminSidebar({ colapsado, alAlternar, movil, alCerrar = () => {}, config, rol, agenda, reservas }: AdminSidebarProps) {
-  const comerciales = useModulosComerciales();
-  const gruposVisibles = obtenerNavegacionVisible(rol, { agenda, reservas, ...comerciales });
+export default function AdminSidebar({ colapsado, alAlternar, movil, alCerrar = () => {}, config, rol }: AdminSidebarProps) {
+  const gruposVisibles = obtenerNavegacionVisible(rol);
   const IconoPanel = colapsado ? PanelLeftOpen : PanelLeftClose;
 
   return (

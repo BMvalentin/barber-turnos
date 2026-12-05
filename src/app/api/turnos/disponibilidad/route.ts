@@ -2,7 +2,6 @@ import { z } from "zod";
 import { calcularCapacidadMensual, obtenerCapacidadMensualCacheada } from "@/lib/disponibilidad-mensual-cacheada";
 import { requerirAdmin } from "@/lib/seguridad/requerir-admin";
 import { autorizarCanalReserva } from "@/lib/turnos/canal-reserva";
-import { requerirModulo } from "@/lib/modulos/consultas";
 import { MAX_BARBEROS_POR_CONSULTA } from "@/lib/turnos/capacidad-horaria";
 
 const esquemaId = z.string().min(1).max(191);
@@ -29,13 +28,14 @@ export async function GET(request: Request) {
   if (!consulta.success) return Response.json([], { status: 400, headers });
 
   const { mes, barberos, turnoIdAExcluir, actualizar } = consulta.data;
-  const canal = turnoIdAExcluir
-    ? (await requerirAdmin() ? { modulo: "AGENDA_INTERNA" as const } : null)
-    : await autorizarCanalReserva(Boolean(consulta.data.manual));
-  if (!canal || ("barberoPropio" in canal && canal.barberoPropio !== undefined && barberos.some((id) => id !== canal.barberoPropio))) {
-    return Response.json([], { status: 403, headers });
+  if (turnoIdAExcluir) {
+    if (!(await requerirAdmin())) return Response.json([], { status: 403, headers });
+  } else {
+    const canal = await autorizarCanalReserva(Boolean(consulta.data.manual));
+    if (!canal || ("barberoPropio" in canal && canal.barberoPropio !== undefined && barberos.some((id) => id !== canal.barberoPropio))) {
+      return Response.json([], { status: 403, headers });
+    }
   }
-  try { await requerirModulo(canal.modulo); } catch { return Response.json([], { status: 403, headers }); }
 
   const calcular = actualizar ? calcularCapacidadMensual : obtenerCapacidadMensualCacheada;
   const resultados = await Promise.allSettled([...new Set(barberos)].map(async (barberoId) => ({

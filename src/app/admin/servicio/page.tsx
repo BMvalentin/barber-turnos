@@ -1,4 +1,3 @@
-import { moduloVisible } from "@/lib/modulos/consultas";
 import ServicioCatalogoCliente from "@/components/servicio/ServicioCatalogoCliente";
 import { obtenerServiciosConBarberos } from "@/lib/consultas/obtener-servicios-con-barberos";
 import { requerirPanel } from "@/lib/seguridad/requerir-admin";
@@ -7,7 +6,6 @@ import { redirect } from "next/navigation";
 export default async function ServiciosPage() {
   const contexto = await requerirPanel();
   if (!contexto) redirect("/dashboard");
-  if (!(await moduloVisible("AGENDA_INTERNA"))) redirect("/admin");
 
   const puedeGestionar = contexto.rol === "ADMIN";
   const servicios = await obtenerServiciosConBarberos().catch(() => null);

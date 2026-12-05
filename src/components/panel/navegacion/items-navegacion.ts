@@ -6,6 +6,7 @@ import {
   CircleUserRound,
   Scissors,
   Landmark,
+  ChartNoAxesCombined,
   Calendar,
   Settings,
   Building2,
@@ -19,7 +20,6 @@ import type { RolPanel } from "@/types/usuario";
 export interface ItemNavegacion {
   titulo: string;
   href: string;
-  requiere?: "agenda" | "reservas" | "cobros" | "avisos" | "movimientos" | "liquidaciones" | "finanzas";
   icono: LucideIcon;
   externo?: boolean;
   roles?: readonly RolPanel[];
@@ -60,7 +60,7 @@ export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
       {
         titulo: "Turnos",
         tituloPorRol: { EMPLEADO: "Mis turnos" },
-        href: "/admin/turno", requiere: "agenda",
+        href: "/admin/turno",
         icono: Calendar,
       },
       { titulo: "Empleados", href: "/admin/barbero", icono: UsersRound, roles: ["ADMIN"] },
@@ -71,7 +71,7 @@ export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
     titulo: "Trabajo",
     tituloPorRol: { EMPLEADO: "Mi espacio" },
     items: [
-      { titulo: "Servicios", href: "/admin/servicio", requiere: "agenda", icono: Scissors, roles: ["ADMIN", "EMPLEADO"] },
+      { titulo: "Servicios", href: "/admin/servicio", icono: Scissors, roles: ["ADMIN", "EMPLEADO"] },
       {
         titulo: "Mi perfil",
         tituloPorRol: { EMPLEADO: "Mis datos" },
@@ -82,7 +82,7 @@ export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
       {
         titulo: "Horarios",
         tituloPorRol: { EMPLEADO: "Mis horarios" },
-        href: "/admin/config/empleados/horarios-laborales", requiere: "agenda",
+        href: "/admin/config/empleados/horarios-laborales",
         icono: Clock,
         roles: ["ADMIN", "EMPLEADO"],
       },
@@ -91,10 +91,11 @@ export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
   {
     titulo: "Finanzas",
     items: [
-      { titulo: "Movimientos", href: "/admin/movimientos", icono: Landmark, requiere: "movimientos", roles: ["ADMIN"] },
-      { titulo: "Liquidaciones", href: "/admin/liquidaciones", icono: Landmark, requiere: "liquidaciones", roles: ["ADMIN"] },
-      { titulo: "Mis liquidaciones y pagos", href: "/admin/mis-liquidaciones", icono: Landmark, requiere: "liquidaciones", roles: ["EMPLEADO"] },
-      { titulo: "Integraciones financieras", href: "/admin/config/integraciones-financieras", icono: Settings, requiere: "finanzas", roles: ["ADMIN"] },
+      { titulo: "Caja", href: "/admin/movimientos", icono: Landmark, roles: ["ADMIN"] },
+      { titulo: "Métricas", href: "/admin/metricas", icono: ChartNoAxesCombined, roles: ["ADMIN"] },
+      { titulo: "Integraciones financieras", href: "/admin/config/integraciones-financieras", icono: Settings, roles: ["ADMIN"] },
+      { titulo: "Liquidaciones", href: "/admin/liquidaciones", icono: Landmark, roles: ["ADMIN"] },
+      { titulo: "Mis liquidaciones y pagos", href: "/admin/mis-liquidaciones", icono: Landmark, roles: ["EMPLEADO"] },
     ],
   },
   {
@@ -111,13 +112,13 @@ export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
             icono: MapPin,
             roles: ["ADMIN"],
           },
-          { titulo: "Configuración de pagos", href: "/admin/config/medios-pago", requiere: "cobros", icono: Landmark, roles: ["ADMIN"] },
-          { titulo: "Avisos de turnos", href: "/admin/config/notificaciones", icono: Settings, requiere: "avisos", roles: ["ADMIN"] },
-          { titulo: "Apariencia", href: "/admin/config/apariencia", requiere: "reservas", icono: Palette, roles: ["ADMIN"] },
+          { titulo: "Configuración de pagos", href: "/admin/config/medios-pago", icono: Landmark, roles: ["ADMIN"] },
+          { titulo: "Avisos de turnos", href: "/admin/config/notificaciones", icono: Settings, roles: ["ADMIN"] },
+          { titulo: "Apariencia", href: "/admin/config/apariencia", icono: Palette, roles: ["ADMIN"] },
           { titulo: "Imágenes", href: "/admin/config/imagenes", icono: ImageIcon, roles: ["ADMIN"] },
           {
             titulo: "Feriados y excepciones",
-            href: "/admin/config/empleados/horarios-laborales/excepciones", requiere: "agenda",
+            href: "/admin/config/empleados/horarios-laborales/excepciones",
             icono: Calendar,
             roles: ["ADMIN"],
           },

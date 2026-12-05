@@ -49,7 +49,7 @@ export default function ConsentimientoInicial() {
   }
 
   // Las políticas deben poder consultarse antes de aceptar.
-  if (aceptado || pathname === "/legal" || pathname.startsWith("/legal/") || pathname.startsWith("/plataforma/")) return null;
+  if (aceptado || pathname === "/legal" || pathname.startsWith("/legal/")) return null;
 
   return (
     <aside

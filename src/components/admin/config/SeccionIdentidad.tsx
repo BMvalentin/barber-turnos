@@ -6,7 +6,6 @@ const CLASES_INPUT =
   "w-full rounded-lg border border-[var(--admin-border)] bg-[var(--admin-surface-elevated)] px-3 py-2.5 text-sm text-[var(--admin-texto-primario)] placeholder:text-[var(--admin-texto-muted)] transition-colors duration-150 hover:border-[var(--admin-border-fuerte)] focus:border-[var(--page-primary)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--page-focus-ring)]";
 
 interface SeccionIdentidadProps {
-  reservas: boolean;
   nombre: string;
   slogan: string;
   descripcion: string;
@@ -14,7 +13,6 @@ interface SeccionIdentidadProps {
 }
 
 export default function SeccionIdentidad({
-  reservas,
   nombre,
   slogan,
   descripcion,
@@ -30,7 +28,7 @@ export default function SeccionIdentidad({
           </h2>
         </div>
         <p className="mt-1 text-sm text-[var(--admin-texto-muted)]">
-          {reservas ? "El nombre y la descripción se muestran en el sitio de reservas." : "Identificá el comercio en el panel."}
+          El nombre y la descripción se muestran en el sitio de reservas.
         </p>
       </div>
 
@@ -48,7 +46,7 @@ export default function SeccionIdentidad({
             className={CLASES_INPUT}
           />
         </div>
-        {reservas && <div>
+        <div>
           <label htmlFor="config-eslogan" className="mb-1.5 block text-sm font-medium text-[var(--admin-texto-secundario)]">
             Eslogan
           </label>
@@ -60,10 +58,10 @@ export default function SeccionIdentidad({
             onChange={manejarCambio}
             className={CLASES_INPUT}
           />
-        </div>}
+        </div>
       </div>
 
-      {reservas && <div className="mt-4">
+      <div className="mt-4">
         <label htmlFor="config-descripcion" className="mb-1.5 block text-sm font-medium text-[var(--admin-texto-secundario)]">
           Descripción
         </label>
@@ -75,7 +73,7 @@ export default function SeccionIdentidad({
           onChange={manejarCambio}
           className={CLASES_INPUT}
         />
-      </div>}
+      </div>
     </div>
   );
 }

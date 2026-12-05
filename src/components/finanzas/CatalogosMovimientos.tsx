@@ -7,7 +7,7 @@ export const CAMPO_FINANCIERO = "min-w-0 w-full rounded-lg border border-[var(--
 export default function CatalogosMovimientos({ categorias, medios }: { categorias?: categoria_movimiento[]; medios: medio_financiero[] }) {
   const catalogos = [
     ...(categorias ? [{ catalogo: "categoria", titulo: "Categorías", items: categorias.map((c) => ({ id: c.id, texto: `${c.nombre} · ${c.tipo.toLowerCase()}`, activo: c.activa })) }] : []),
-    { catalogo: "medio", titulo: "Medios de pago", items: medios.map((m) => ({ id: m.id, texto: m.nombre, activo: m.activo })) },
+    { catalogo: "medio", titulo: "Medios de pago", items: medios.map((m) => ({ id: m.id, texto: `${m.nombre} · ${m.esEfectivo ? "Efectivo" : "Otros medios"}`, activo: m.activo })) },
   ];
   return <section className="grid gap-3 lg:grid-cols-2" aria-label="Catálogos financieros">
     {catalogos.map(({ catalogo, titulo, items }) => <details className="admin-card p-4" key={catalogo}>
@@ -16,7 +16,9 @@ export default function CatalogosMovimientos({ categorias, medios }: { categoria
         <FormularioFinanciero accion={guardarCatalogoFinanciero} texto="Agregar">
           <input type="hidden" name="catalogo" value={catalogo} />
           <label className="block">Nombre<input className={CAMPO_FINANCIERO} type="text" name="nombre" required maxLength={100} /></label>
-          {catalogo === "categoria" && <label className="block">Tipo<select className={CAMPO_FINANCIERO} name="tipo"><option value="INGRESO">Ingreso</option><option value="EGRESO">Egreso</option></select></label>}
+          {catalogo === "categoria"
+            ? <label className="block">Tipo<select className={CAMPO_FINANCIERO} name="tipo"><option value="INGRESO">Ingreso</option><option value="EGRESO">Egreso</option></select></label>
+            : <label className="block">Grupo de caja<select className={CAMPO_FINANCIERO} name="canal" defaultValue="otros"><option value="otros">Transferencias y otros medios</option><option value="efectivo">Efectivo</option></select></label>}
         </FormularioFinanciero>
         <ul className="divide-y divide-[var(--admin-border)]">{items.map(({ id, texto, activo }) => <li className="grid gap-2 py-3 sm:grid-cols-[1fr_auto]" key={id}>
           <span>{texto} · {activo ? "Activo" : "Inactivo"}</span>

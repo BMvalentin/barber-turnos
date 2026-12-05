@@ -1,5 +1,7 @@
 # Progreso de arquitectura modular
 
+> Registro histórico de la etapa modular. El comportamiento vigente se documenta en [Despliegue del sistema completo](despliegue-sistema-completo.md).
+
 - Etapas 1 a 3 integradas. La validación anterior cubrió los permisos de plataforma, ambos canales de reserva, el cierre de turnos y la concurrencia entre creación y apagado en MariaDB local.
 - Etapa 4. Cobros y avisos tienen controles de entrada. El apagado conserva webhooks, conciliación y credenciales. Los correos de cancelación al cliente y al profesional quedan operativos. Las reglas de seña rechazan apagar Cobros con Reservas activa cuando hay servicios activos con seña. Pasaron 40 pruebas dirigidas antes de habilitar los interruptores.
 - Etapa 5. Movimientos independientes con centavos enteros, totales por moneda, catálogos, historial y anulación auditada. Prueba con MariaDB temporal superada en el escenario Solo Movimientos, incluida la concurrencia al anular.

@@ -1,6 +1,5 @@
 "use client";
 
-import { useModulosComerciales } from "@/contextos/modulos-comerciales";
 import { Bell } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import {
@@ -59,7 +58,6 @@ export default function AvisosDeTurnos({
   clavePublica: string;
   agenda?: boolean;
 }) {
-  const { avisos } = useModulosComerciales();
   const tituloId = useId();
   const detalleId = useId();
   const [estado, establecerEstado] = useState<EstadoAvisos>({ tipo: "consultando" });
@@ -119,7 +117,7 @@ export default function AvisosDeTurnos({
   }, [clavePublica, intento]);
 
   async function cambiarSuscripcion() {
-    if (estado.tipo !== "listo" || modificando.current || (!avisos && !estado.activa)) return;
+    if (estado.tipo !== "listo" || modificando.current) return;
     modificando.current = true;
     revision.current++;
     establecerOcupado(true);
@@ -187,12 +185,12 @@ export default function AvisosDeTurnos({
             {agenda ? "Notificaciones de la agenda" : "Notificaciones de turnos"}
           </h2>
           <div id={detalleId} role="status" className="mt-0.5 text-sm text-[var(--admin-texto-secundario)]">
-            <p>{avisos ? detalle : "Los avisos de turnos están pausados."}</p>
+            <p>{detalle}</p>
             {mensaje && <p className="mt-1">{mensaje}</p>}
           </div>
         </div>
       </div>
-      {(activa || avisos) && (estado.tipo === "listo" || estado.tipo === "error") && (
+      {(estado.tipo === "listo" || estado.tipo === "error") && (
         <button
           type="button"
           aria-describedby={detalleId}

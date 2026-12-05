@@ -1,6 +1,5 @@
 "use server";
 
-import { requerirModulo } from "@/lib/modulos/consultas";
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requerirAdmin } from "@/lib/seguridad/requerir-admin";
@@ -14,7 +13,6 @@ import type { ActionState } from "@/types/action-state";
 
 export async function deleteTurno(prevState: ActionState, formData: FormData) {
   try {
-    await requerirModulo("AGENDA_INTERNA");
     const id = formData.get("id") as string;
     if (!id) return { success: false, error: "ID inválido" };
 

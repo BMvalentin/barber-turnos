@@ -58,11 +58,11 @@ describe("reserva personal", () => {
     expect(dependencias.crearTurnoEnTransaccion).not.toHaveBeenCalled();
   });
 
-  it("respeta el bloqueo transaccional aunque la pestaña siga abierta", async () => {
+  it("respeta la disponibilidad vigente aunque la pestaña siga abierta", async () => {
     dependencias.requerirSesion.mockResolvedValue({ user: { id: "cuenta", role: "USER" } });
-    dependencias.crearTurnoEnTransaccion.mockResolvedValue({ ok: false, error: "El módulo está deshabilitado." });
-    await expect(reservarTurnoPropio({}, formulario())).resolves.toMatchObject({ success: false, error: "El módulo está deshabilitado." });
-    expect(dependencias.crearTurnoEnTransaccion).toHaveBeenCalledWith(expect.objectContaining({ modulo: "RESERVAS_ONLINE", userId: "cuenta" }));
+    dependencias.crearTurnoEnTransaccion.mockResolvedValue({ ok: false, error: "Horario ocupado" });
+    await expect(reservarTurnoPropio({}, formulario())).resolves.toMatchObject({ success: false, error: "Horario ocupado" });
+    expect(dependencias.crearTurnoEnTransaccion).toHaveBeenCalledWith(expect.objectContaining({ desdePanel: false, userId: "cuenta" }));
     expect(dependencias.after).not.toHaveBeenCalled();
   });
 
@@ -78,7 +78,7 @@ describe("reserva personal", () => {
     expect(dependencias.requerirPanel).not.toHaveBeenCalled();
     expect(dependencias.crearTurnoEnTransaccion).toHaveBeenCalledWith(expect.objectContaining({
       userId: "cuenta",
-      modulo: "RESERVAS_ONLINE",
+      desdePanel: false,
       clienteNuevo: undefined,
       estadoPago: "PENDIENTE",
       confirmarSinSeña: true,
@@ -106,6 +106,7 @@ describe("reserva personal", () => {
     await expect(createTurno({}, datos)).resolves.toMatchObject({ success: true });
     expect(dependencias.crearTurnoEnTransaccion).toHaveBeenCalledWith(expect.objectContaining({
       userId: "otro-cliente",
+      desdePanel: true,
       confirmarSinSeña: false,
     }));
   });

@@ -1,5 +1,3 @@
-import { ProveedorModulosComerciales } from "@/contextos/modulos-comerciales";
-import { moduloVisible } from "@/lib/modulos/consultas";
 import { Outfit } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
@@ -28,17 +26,11 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [config, session, consentimiento, ambitoBaseDatos, reservas, agenda, cobros, avisos, movimientos, liquidaciones] = await Promise.all([
+  const [config, session, consentimiento, ambitoBaseDatos] = await Promise.all([
     obtenerConfigCacheada(),
     requerirSesion(),
     leerIntencionConsentimiento(),
     obtenerAmbitoBaseDatos(),
-    moduloVisible("RESERVAS_ONLINE"),
-    moduloVisible("AGENDA_INTERNA"),
-    moduloVisible("COBROS_ONLINE"),
-    moduloVisible("NOTIFICACIONES_TURNOS"),
-    moduloVisible("MOVIMIENTOS"),
-    moduloVisible("LIQUIDACIONES_EMPLEADOS"),
   ]);
 
   const variablesTema = crearVariablesTema({
@@ -75,11 +67,9 @@ export default async function RootLayout({
         <LayoutComponent
           key={ambitoBaseDatos}
           session={session}
-          reservas={reservas}
-          agenda={agenda}
           config={{ name: config?.name, logo: config?.logo }}
         >
-          <AppGate reservas={reservas}
+          <AppGate
             barberiaNombre={config?.name}
             logoUrl={config?.logo}
             descripcion={config?.description}
@@ -93,9 +83,7 @@ export default async function RootLayout({
           >
             <ProveedorConsentimientoLegal aceptadoInicial={Boolean(consentimiento)}>
               <ConsentimientoInicial />
-              <ProveedorModulosComerciales modulos={{ cobros, avisos, movimientos, liquidaciones }}>
-                {children}
-              </ProveedorModulosComerciales>
+              {children}
               <ModalInstalarApp />
               <Toaster
                 position="bottom-right"

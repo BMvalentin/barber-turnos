@@ -1,4 +1,3 @@
-import { requerirModulo } from "@/lib/modulos/consultas";
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID, randomBytes } from "crypto";
 import { requerirAdmin } from "@/lib/seguridad/requerir-admin";
@@ -60,7 +59,6 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    await requerirModulo("COBROS_ONLINE");
     const uuidEstado = randomUUID();
     const estado = `${uuidEstado}.${firmarEstadoOAuth(uuidEstado, sesion.user.id)}`;
     const codeVerifier = generarCodeVerifier();

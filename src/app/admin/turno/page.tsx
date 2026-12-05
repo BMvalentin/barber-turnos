@@ -1,5 +1,4 @@
 // app/admin/turno/page.tsx
-import { moduloVisible } from "@/lib/modulos/consultas";
 import TurnoManager from "@/components/turno/gestion/TurnoManager";
 import { obtenerBarberoPropioParaAgenda, obtenerBarberosFiltroTurnos } from "@/lib/consultas/obtener-barberos-filtro-turnos";
 import { requerirPanel } from "@/lib/seguridad/requerir-admin";
@@ -12,10 +11,8 @@ import { redirect } from "next/navigation";
 export default async function AdminTurnoPage({ searchParams }: {
   searchParams: Promise<{ agenda?: string | string[] }>;
 }) {
-  const cobros = await moduloVisible("COBROS_ONLINE");
   const [contexto, { agenda }] = await Promise.all([requerirPanel(), searchParams]);
   if (!contexto) redirect("/dashboard");
-  if (!(await moduloVisible("AGENDA_INTERNA"))) redirect("/admin");
   const session = contexto.session;
   const esEmpleado = contexto.rol === "EMPLEADO";
   const agendaInicial = agenda === "personal" || (agenda === "equipo" && !esEmpleado) ? agenda : undefined;
@@ -45,7 +42,7 @@ export default async function AdminTurnoPage({ searchParams }: {
       fechaInicial={fechaInicial}
       clavePublicaPush={contexto.barberoId ? obtenerConfiguracionPush()?.publicKey : undefined}
       whatsappPhone={config?.whatsapp || ""}
-      datosTransferencia={obtenerDatosTransferencia(cobros ? config : null)}
+      datosTransferencia={obtenerDatosTransferencia(config)}
     />
   );
 }

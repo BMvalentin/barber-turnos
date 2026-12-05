@@ -1,6 +1,5 @@
 "use server";
 
-import { requerirModulo } from "@/lib/modulos/consultas";
 import { fromZonedTime } from "date-fns-tz";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -42,7 +41,6 @@ export async function obtenerResumenCalendario(
   barberoIdFiltro?: string,
 ): Promise<ActionState<ResumenMensualCalendario>> {
   try {
-    await requerirModulo("AGENDA_INTERNA");
     if (!ESQUEMA_MES.safeParse(mes).success) {
       return { success: false, error: "Mes inválido" };
     }

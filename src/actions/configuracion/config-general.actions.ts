@@ -1,6 +1,5 @@
 "use server";
 
-import { ModuloNoDisponibleError, requerirModulo } from "@/lib/modulos/consultas";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath, revalidateTag } from "next/cache";
@@ -29,7 +28,6 @@ async function updatePageConfigBase(
       return { success: false, error: "El estado del aviso de seña pendiente no es válido." };
 
     const cleanWhatsapp = data.whatsapp ? data.whatsapp.replace(/\D/g, "") : undefined;
-    const camposPublicos = [data.description, data.slogan, data.favicon, data.backgroundImage, data.primaryColor, data.secondaryColor, data.bgColor, data.mapsUrl, data.address];
     const opciones = {
       where: { id: 1 },
       update: {
@@ -90,17 +88,7 @@ async function updatePageConfigBase(
         mostrarAvisoSeniaPendiente: data.mostrarAvisoSeniaPendiente ?? true,
       },
     };
-    const modificaSitio = camposPublicos.some((campo) => campo !== undefined);
-    const modificaCobros = Object.keys(data).some((campo) => campo.startsWith("transferencia") || campo === "mostrarAvisoSeniaPendiente");
-    if (modificaSitio || modificaCobros) {
-      await prisma.$transaction(async (tx) => {
-        if (modificaSitio) await requerirModulo("RESERVAS_ONLINE", tx);
-        if (modificaCobros) await requerirModulo("COBROS_ONLINE", tx);
-        await tx.pageConfig.upsert(opciones);
-      });
-    } else {
-      await prisma.pageConfig.upsert(opciones);
-    }
+    await prisma.pageConfig.upsert(opciones);
 
     revalidateTag("page-config");
     revalidatePath("/admin/config");
@@ -108,7 +96,6 @@ async function updatePageConfigBase(
 
     return { success: true };
   } catch (error) {
-    if (error instanceof ModuloNoDisponibleError) return { success: false, error: error.message };
     console.error("Error al actualizar la configuración:", error);
     return { success: false, error: "No se pudo actualizar la configuración." };
   }

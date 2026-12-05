@@ -10,7 +10,7 @@ export default async function ResumenMovimientosInicio() {
   return <section className="admin-card space-y-3 p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="font-semibold">Movimientos de hoy</h2>
-      <Link className="admin-control" href="/admin/movimientos">Ver movimientos</Link>
+      <Link className="admin-control" href="/admin/movimientos">Ir a Caja</Link>
     </div>
     <TotalesMovimientos totales={totales} />
   </section>;

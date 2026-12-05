@@ -56,9 +56,9 @@ describe("listarUsuarios", () => {
     });
   });
 
-  it("excluye cuentas de plataforma al listar y contar todos los usuarios", async () => {
-    mocks.findMany.mockResolvedValue([{ role: "DESARROLLADOR", _count: { turno: 0 } }]);
-    mocks.groupBy.mockResolvedValue([{ role: "DESARROLLADOR", _count: { _all: 1 } }]);
+  it("excluye cuentas retiradas al listar y contar todos los usuarios", async () => {
+    mocks.findMany.mockResolvedValue([{ role: "CUENTA_RETIRADA", _count: { turno: 0 } }]);
+    mocks.groupBy.mockResolvedValue([{ role: "CUENTA_RETIRADA", _count: { _all: 1 } }]);
 
     expect((await listarUsuarios()).data).toMatchObject({ registros: [], contadores: { todos: 0 } });
     const where = { esInvitado: false, role: { in: ["USER", "ADMIN", "EMPLEADO"] } };

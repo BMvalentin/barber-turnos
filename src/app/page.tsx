@@ -1,5 +1,3 @@
-import { redirect } from "next/navigation";
-import { moduloVisible } from "@/lib/modulos/consultas";
 import { Suspense } from "react";
 import { Hero } from "@/components/inicio/Hero";
 import { LocationSection } from "@/components/inicio/LocationSection";
@@ -7,7 +5,6 @@ import { EstadoServiciosCarousel, ServiciosCarousel } from "@/components/inicio/
 import { obtenerConfigCacheada } from "@/lib/obtener-config-cacheada";
 
 export default async function Page() {
-  if (!(await moduloVisible("RESERVAS_ONLINE"))) redirect("/login");
   const config = await obtenerConfigCacheada();
 
   return (

@@ -1,6 +1,5 @@
 "use server";
 
-import { requerirModulo } from "@/lib/modulos/consultas";
 import { prisma } from "@/lib/prisma";
 import { obtenerDatosReserva } from "@/lib/consultas/obtener-datos-reserva";
 import { requerirPanel } from "@/lib/seguridad/requerir-admin";
@@ -17,14 +16,14 @@ export async function obtenerDatosModalTurno(vistaAdministrativa: boolean): Prom
 
     if (!vistaAdministrativa) {
       if (!(await requerirSesion())) return { success: false, error: "Iniciá sesión para reservar un turno." };
-      await requerirModulo("RESERVAS_ONLINE");
+
       const catalogo = await obtenerDatosReserva({ soloPerfilesCompletos: true });
       return { success: true, data: { ...catalogo, usuarios: [] } };
     }
 
     const contexto = await requerirPanel();
     if (!contexto) return { success: false, error: "Tu sesión no tiene acceso al formulario de turnos." };
-    await requerirModulo("AGENDA_INTERNA");
+
     const [catalogo, clientes] = await Promise.all([
       obtenerDatosReserva(),
       prisma.user.findMany({

@@ -50,7 +50,6 @@ vi.mock("@/lib/email/enviar-email-turno-barbero-seguro", () => ({ enviarEmailTur
 vi.mock("@/lib/notificaciones/enviar-aviso-push-turno", () => ({ enviarAvisoPushTurno: dobles.enviarPush }));
 vi.mock("@/lib/seguridad/requerir-sesion", () => ({ requerirSesion: dobles.sesion }));
 vi.mock("@/lib/seguridad/requerir-propietario", () => ({ requerirPropietarioOAdmin: dobles.propietarioOAdmin }));
-vi.mock("@/lib/modulos/consultas", () => ({ requerirModulo: vi.fn() }));
 vi.mock("@/lib/obtener-config-cacheada", () => ({ obtenerConfigCacheada: vi.fn() }));
 
 const secreto = "secreto-sintetico";

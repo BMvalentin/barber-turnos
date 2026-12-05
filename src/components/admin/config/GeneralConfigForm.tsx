@@ -27,10 +27,9 @@ import { COLORES_TEMA_POR_DEFECTO } from "@/lib/contraste/colores-tema-por-defec
 interface GeneralConfigFormProps {
   initialData: DatosConfiguracionInicial | null;
   seccionInicial: IdModuloConfig;
-  reservas?: boolean;
 }
 
-export default function GeneralConfigForm({ initialData, seccionInicial, reservas = true }: GeneralConfigFormProps) {
+export default function GeneralConfigForm({ initialData, seccionInicial }: GeneralConfigFormProps) {
   const [isPending, startTransition] = useTransition();
   const [uploadingField, setUploadingField] = useState<NombreCampoImagen | null>(null);
 
@@ -117,7 +116,6 @@ export default function GeneralConfigForm({ initialData, seccionInicial, reserva
 
     const payload: PageConfigData = {};
     for (const campo of CAMPOS_POR_MODULO[seccionInicial]) {
-      if (!reservas && campo !== "name" && campo !== "logo" && campo !== "whatsapp" && seccionInicial !== "ajustes-pago" && seccionInicial !== "medios-pago") continue;
       Object.assign(payload, { [campo]: formData[campo] });
     }
 
@@ -143,7 +141,6 @@ export default function GeneralConfigForm({ initialData, seccionInicial, reserva
       <div className="min-w-0 p-4 sm:p-6">
         {seccionInicial === "informacion-general" && (
           <SeccionIdentidad
-            reservas={reservas}
             nombre={formData.name}
             slogan={formData.slogan}
             descripcion={formData.description}
@@ -153,7 +150,6 @@ export default function GeneralConfigForm({ initialData, seccionInicial, reserva
 
         {seccionInicial === "ubicacion-contacto" && (
           <SeccionContacto
-            reservas={reservas}
             whatsapp={formData.whatsapp}
             mapsUrl={formData.mapsUrl}
             direccion={formData.address}
@@ -196,7 +192,6 @@ export default function GeneralConfigForm({ initialData, seccionInicial, reserva
 
         {seccionInicial === "imagenes" && (
           <SeccionImagenes
-            reservas={reservas}
             logo={formData.logo}
             favicon={formData.favicon}
             fondo={formData.backgroundImage}

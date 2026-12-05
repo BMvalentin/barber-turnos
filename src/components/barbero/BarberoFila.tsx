@@ -13,12 +13,11 @@ import { formatearNombreDia, obtenerHorariosPorDia } from "./horarios-barbero";
 
 type PropiedadesFilaBarbero = {
   barbero: BarberoListado;
-  agenda: boolean;
   servicios: ServicioOpcion[];
   diasLaborales: DiaLaboral[];
 };
 
-export default function BarberoFila({ barbero, servicios, diasLaborales, agenda }: PropiedadesFilaBarbero) {
+export default function BarberoFila({ barbero, servicios, diasLaborales }: PropiedadesFilaBarbero) {
   const [modalAbierto, establecerModalAbierto] = useState(false);
   const [expandido, establecerExpandido] = useState(false);
   const [confirmarBaja, establecerConfirmarBaja] = useState(false);
@@ -56,14 +55,14 @@ export default function BarberoFila({ barbero, servicios, diasLaborales, agenda 
               {barbero.estado ? "Activo" : "Inactivo"}
             </span>
           </div>
-          {agenda && <p className="mt-1 text-xs text-[var(--admin-texto-muted)] lg:hidden">{cantidadServicios} {cantidadServicios === 1 ? "servicio" : "servicios"} · {resumenHorarios}</p>}
+          <p className="mt-1 text-xs text-[var(--admin-texto-muted)] lg:hidden">{cantidadServicios} {cantidadServicios === 1 ? "servicio" : "servicios"} · {resumenHorarios}</p>
           <p className="mt-1 hidden text-xs text-[var(--admin-texto-muted)] [overflow-wrap:anywhere] lg:block">{barbero.usuario?.email ?? "Sin cuenta asociada"}</p>
         </div>
       </div>
 
       <p className="hidden text-sm text-[var(--admin-texto-secundario)] lg:block">
-        {agenda && <>{cantidadServicios ? `${cantidadServicios} ${cantidadServicios === 1 ? "servicio" : "servicios"}` : "Sin servicios"}
-        <span className="mt-1 block text-xs text-[var(--admin-texto-muted)]">{resumenHorarios}</span></>}
+        {cantidadServicios ? `${cantidadServicios} ${cantidadServicios === 1 ? "servicio" : "servicios"}` : "Sin servicios"}
+        <span className="mt-1 block text-xs text-[var(--admin-texto-muted)]">{resumenHorarios}</span>
       </p>
 
       <button
@@ -104,7 +103,7 @@ export default function BarberoFila({ barbero, servicios, diasLaborales, agenda 
               <p className="text-xs text-[var(--admin-texto-muted)]">Correo</p>
               <p className="mt-1 [overflow-wrap:anywhere]">{barbero.usuario?.email ?? "Sin cuenta asociada"}</p>
             </div>
-            {agenda && <div>
+            <div>
               <p className="font-semibold">Servicios asignados</p>
               {cantidadServicios ? (
                 <ul className="mt-2 flex flex-wrap gap-1.5">
@@ -113,10 +112,10 @@ export default function BarberoFila({ barbero, servicios, diasLaborales, agenda 
                   ))}
                 </ul>
               ) : <p className="mt-1 text-[var(--admin-texto-muted)]">Sin servicios asignados.</p>}
-            </div>}
+            </div>
           </div>
 
-          {agenda && <div>
+          <div>
             <p className="font-semibold">Horarios</p>
             {horarios.length ? (
               <dl className="mt-1 divide-y divide-[var(--admin-border)]">
@@ -130,11 +129,11 @@ export default function BarberoFila({ barbero, servicios, diasLaborales, agenda 
                 ))}
               </dl>
             ) : <p className="mt-1 text-[var(--admin-texto-muted)]">Sin horarios configurados.</p>}
-          </div>}
+          </div>
         </div>
       </div>
 
-      {modalAbierto && <EditBarberoModal agenda={agenda} barbero={barbero} servicios={servicios} diasLaborales={diasLaborales} onClose={() => establecerModalAbierto(false)} />}
+      {modalAbierto && <EditBarberoModal barbero={barbero} servicios={servicios} diasLaborales={diasLaborales} onClose={() => establecerModalAbierto(false)} />}
       {confirmarBaja && <ConfirmDialog title="Dar de baja al barbero" message={`¿Seguro que querés dar de baja a ${nombre}? No podrá recibir nuevas reservas.`} onConfirm={darDeBaja} onCancel={() => establecerConfirmarBaja(false)} />}
     </li>
   );

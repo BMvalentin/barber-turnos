@@ -10,15 +10,15 @@ import AuthLayout from "@/components/auth/AuthLayout";
 import { CLASE_CAMPO, CLASE_ENLACE, CLASE_ENVIO, CLASE_ERROR, CLASE_ETIQUETA, CLASE_ICONO_CAMPO } from "@/components/auth/estilos-formulario";
 import { Mail, Lock, ChevronRight, Scissors } from "lucide-react";
 
-export default function PaginaIngreso({ reservas }: { reservas: boolean }) {
+export default function PaginaIngreso() {
   return (
     <Suspense fallback={null}>
-      <LoginPageContenido reservas={reservas} />
+      <LoginPageContenido />
     </Suspense>
   );
 }
 
-function LoginPageContenido({ reservas }: { reservas: boolean }) {
+function LoginPageContenido() {
   const router = useRouter();
   const { update } = useSession();
   const searchParams = useSearchParams();
@@ -125,10 +125,10 @@ function LoginPageContenido({ reservas }: { reservas: boolean }) {
             </Link>
           </p>
 
-          {reservas && <p className="mt-3 text-center text-sm leading-relaxed text-[var(--admin-texto-secundario)] lg:text-left">
+          <p className="mt-3 text-center text-sm leading-relaxed text-[var(--admin-texto-secundario)] lg:text-left">
             ¿Todavía no tenés cuenta?{" "}
             <Link href="/register" className={CLASE_ENLACE}>Registrate</Link>
-          </p>}
+          </p>
 
           <p className="mt-4 text-center text-xs leading-relaxed text-[var(--admin-texto-secundario)] lg:text-left">
             Consultá los{" "}

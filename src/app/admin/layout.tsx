@@ -1,8 +1,6 @@
 // app/admin/layout.tsx
-import { moduloVisible } from "@/lib/modulos/consultas";
 import { requerirSesion } from "@/lib/seguridad/requerir-sesion";
 import { requerirPanel } from "@/lib/seguridad/requerir-admin";
-import { requerirDesarrollador } from "@/lib/seguridad/requerir-desarrollador";
 import { redirect } from "next/navigation";
 import AdminShell from "@/components/panel/navegacion/AdminShell";
 import AvisoPerfilIncompletoAdmin from "@/components/barbero/AvisoPerfilIncompletoAdmin";
@@ -30,16 +28,15 @@ export default async function AdminLayout({
   ]);
 
   if (!session?.user) {
-    redirect(await requerirDesarrollador() ? "/plataforma/modulos" : "/login");
+    redirect("/login");
   }
 
   if (!contexto) {
     redirect("/dashboard");
   }
 
-  const [agenda, reservas] = await Promise.all([moduloVisible("AGENDA_INTERNA"), moduloVisible("RESERVAS_ONLINE")]);
   const temaGuardado = almacen.get("mayoraz-admin-tema")?.value;
-  const pendientes = agenda && contexto.rol === "ADMIN" && contexto.barberoId
+  const pendientes = contexto.rol === "ADMIN" && contexto.barberoId
     ? await obtenerPendientesPerfilBarbero(contexto.barberoId, session.user.id)
     : [];
 
@@ -47,8 +44,6 @@ export default async function AdminLayout({
     <AdminShell
       config={config ? { name: config.name, logo: config.logo } : null}
       rol={contexto.rol}
-      agenda={agenda}
-      reservas={reservas}
       colapsadoInicial={almacen.get("mayoraz-sidebar-collapsed")?.value === "1"}
       temaInicial={temaGuardado === "claro" || temaGuardado === "oscuro" ? temaGuardado : "sistema"}
     >

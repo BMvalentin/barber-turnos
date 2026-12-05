@@ -1,5 +1,4 @@
 import { registrarCambioCobroManual } from "@/lib/finanzas/eventos-turno";
-import { ModuloNoDisponibleError, requerirModulo } from "@/lib/modulos/consultas";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "../../generated/prisma/client";
 import { INCLUDE_TURNO_CON_DETALLE } from "@/lib/turno-con-detalle";
@@ -19,7 +18,7 @@ export type ResultadoCrearTurno =
   | { ok: false; error: string };
 
 export interface ParametrosCrearTurno {
-  modulo: "AGENDA_INTERNA" | "RESERVAS_ONLINE";
+  desdePanel: boolean;
   servicioId: string;
   userId: string | null;
   clienteNuevo?: {
@@ -57,7 +56,6 @@ export async function crearTurnoEnTransaccion(
     const resultadoTransaccion = await prisma.$transaction(
       async (tx) => {
         return ejecutarConBloqueReserva(tx, p.barberoId, async () => {
-          await requerirModulo(p.modulo, tx);
           let userId = p.userId;
           let datosClienteTurno: {
             clienteNombre: string;
@@ -133,8 +131,6 @@ export async function crearTurnoEnTransaccion(
             idUsuarioActual: p.idUsuarioActual,
           });
 
-          if (p.modulo === "RESERVAS_ONLINE" && reserva.senia.gt(0)) await requerirModulo("COBROS_ONLINE", tx);
-
           const turno = await tx.turno.create({
             data: {
               elegibleComision: true,
@@ -155,7 +151,7 @@ export async function crearTurnoEnTransaccion(
             },
           });
 
-          if (p.modulo === "AGENDA_INTERNA") await registrarCambioCobroManual(tx, null, turno, p.idUsuarioActual);
+          if (p.desdePanel) await registrarCambioCobroManual(tx, null, turno, p.idUsuarioActual);
           return { turno, reserva };
         });
       },
@@ -173,7 +169,6 @@ export async function crearTurnoEnTransaccion(
     };
     return { ok: true, turno, creado: true };
   } catch (error) {
-    if (error instanceof ModuloNoDisponibleError) return { ok: false, error: error.message };
     const mensaje = interpretarErrorTurno(error);
     if (mensaje === "Horario ocupado" && p.userId) {
       const turnoDuplicado = await obtenerTurnoDuplicado({

@@ -3,7 +3,6 @@
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { autorizarCanalReserva, idBloqueoReserva } from "@/lib/turnos/canal-reserva";
-import { ModuloNoDisponibleError, requerirModulo } from "@/lib/modulos/consultas";
 import { TTL_LOCK_SLOT_MS } from "@/lib/constants";
 import { ejecutarConBloqueReserva } from "@/lib/turnos/ejecutar-con-bloque-reserva";
 import { obtenerFechaSola } from "@/lib/utils/obtener-fecha-sola";
@@ -31,7 +30,6 @@ export async function crearLockSlot(
     const { id: userId } = canal.sesion.user;
     const creado = await prisma.$transaction(async (tx) => {
       return ejecutarConBloqueReserva(tx, barberoId, async () => {
-        await requerirModulo(canal.modulo, tx);
         const ahora = new Date();
         await tx.slotLock.deleteMany({ where: { userId } });
 
@@ -58,7 +56,7 @@ export async function crearLockSlot(
     revalidateTag(`locks-${barberoId}-${obtenerFechaSola(horarioReservado)}`);
 
     return { success: true };
-  } catch (error) {
-    return { success: false, error: error instanceof ModuloNoDisponibleError ? error.message : "Error interno" };
+  } catch {
+    return { success: false, error: "Error interno" };
   }
 }

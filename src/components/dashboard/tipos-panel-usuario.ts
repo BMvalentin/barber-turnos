@@ -8,7 +8,6 @@ export type ManejadorFormularioPerfil = (evento: FormEvent<HTMLFormElement>) => 
 export type PropiedadesPanelUsuario = {
   user: DatosUsuarioPanel;
   session: Session | null;
-  nuevasReservas: boolean;
   initialTab?: PestanaPanel;
   actualizarTurnosAlEntrar?: boolean;
   clavePublicaPush?: string;

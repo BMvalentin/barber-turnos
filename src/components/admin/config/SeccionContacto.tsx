@@ -6,7 +6,6 @@ const CLASES_INPUT =
   "w-full rounded-lg border border-[var(--admin-border)] bg-[var(--admin-surface-elevated)] px-3 py-2.5 text-sm text-[var(--admin-texto-primario)] placeholder:text-[var(--admin-texto-muted)] transition-colors duration-150 hover:border-[var(--admin-border-fuerte)] focus:border-[var(--page-primary)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--page-focus-ring)]";
 
 interface SeccionContactoProps {
-  reservas: boolean;
   whatsapp: string;
   mapsUrl: string;
   direccion: string;
@@ -14,7 +13,6 @@ interface SeccionContactoProps {
 }
 
 export default function SeccionContacto({
-  reservas,
   whatsapp,
   mapsUrl,
   direccion,
@@ -30,7 +28,7 @@ export default function SeccionContacto({
           </h2>
         </div>
         <p className="mt-1 text-sm text-[var(--admin-texto-muted)]">
-          {reservas ? "Estos datos se muestran en el sitio de reservas." : "WhatsApp de contacto del comercio."}
+          Estos datos se muestran en el sitio de reservas.
         </p>
       </div>
 
@@ -50,7 +48,7 @@ export default function SeccionContacto({
             className={CLASES_INPUT}
           />
         </div>
-        {reservas && <>
+
         <div>
           <label htmlFor="config-mapa" className="mb-1.5 block text-sm font-medium text-[var(--admin-texto-secundario)]">
             URL del mapa insertado
@@ -79,7 +77,7 @@ export default function SeccionContacto({
             className={CLASES_INPUT}
           />
         </div>
-        </>}
+
       </div>
     </div>
   );

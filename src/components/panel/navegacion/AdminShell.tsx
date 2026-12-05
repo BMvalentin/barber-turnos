@@ -35,13 +35,11 @@ interface AdminShellProps {
   children: React.ReactNode;
   config?: { name?: string | null; logo?: string | null } | null;
   rol: RolPanel;
-  agenda: boolean;
-  reservas: boolean;
   colapsadoInicial: boolean;
   temaInicial: TemaAdmin;
 }
 
-export default function AdminShell({ children, config, rol, agenda, reservas, colapsadoInicial, temaInicial }: AdminShellProps) {
+export default function AdminShell({ children, config, rol, colapsadoInicial, temaInicial }: AdminShellProps) {
   const colapsadoGuardado = useSyncExternalStore(
     suscribirseColapsado,
     () => obtenerColapsadoGuardado(colapsadoInicial),
@@ -105,7 +103,7 @@ export default function AdminShell({ children, config, rol, agenda, reservas, co
       <a href="#contenido-admin" className="sr-only z-[250] rounded-lg bg-[var(--admin-surface)] p-3 focus:not-sr-only focus:absolute focus:left-3 focus:top-3">
         Saltar al contenido
       </a>
-      <AdminSidebar colapsado={colapsado} alAlternar={alternarSidebar} config={config} rol={rol} agenda={agenda} reservas={reservas} />
+      <AdminSidebar colapsado={colapsado} alAlternar={alternarSidebar} config={config} rol={rol} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex min-h-[calc(4rem+env(safe-area-inset-top))] shrink-0 items-center justify-between gap-3 border-b border-[var(--admin-border)] bg-[var(--admin-surface)] px-4 pt-[env(safe-area-inset-top)] sm:px-6 lg:px-8">
           <div className="min-w-0 admin-escritorio:hidden">
@@ -115,9 +113,9 @@ export default function AdminShell({ children, config, rol, agenda, reservas, co
             {rol === "ADMIN" ? "Administración" : "Panel de trabajo"}
           </span>
           <div className="flex shrink-0 items-center gap-2">
-            {reservas && <Link href="/" className="admin-control hidden min-h-10 sm:inline-flex">
+            <Link href="/" className="admin-control hidden min-h-10 sm:inline-flex">
               Ver sitio <ArrowUpRight aria-hidden="true" size={16} />
-            </Link>}
+            </Link>
             <button
               type="button"
               onClick={alternarTema}
@@ -138,7 +136,7 @@ export default function AdminShell({ children, config, rol, agenda, reservas, co
             {children}
           </div>
         </main>
-        <NavegacionMovilAdmin abierto={menuAbierto} alCambiar={setMenuAbierto} ruta={pathname} rol={rol} agenda={agenda} reservas={reservas} />
+        <NavegacionMovilAdmin abierto={menuAbierto} alCambiar={setMenuAbierto} ruta={pathname} rol={rol} />
       </div>
     </div>
   );

@@ -1,6 +1,5 @@
 "use server";
 
-import { requerirModulo } from "@/lib/modulos/consultas";
 import { cachearConsulta } from "@/lib/cache";
 import { prisma } from "@/lib/prisma";
 import { MAPA_DIA_SEMANA_DB, REVERSE_MAPA_DIA_SEMANA_DB } from "@/lib/constants";
@@ -40,7 +39,6 @@ const obtenerDiasLaboralesConfiguracionCacheados = cachearConsulta(
 
 export async function getDiasLaborales() {
   try {
-    await requerirModulo("AGENDA_INTERNA");
     if (!(await requerirPanel())) throw new Error("No autorizado");
     return await obtenerDiasLaboralesConfiguracionCacheados();
   } catch (error) {

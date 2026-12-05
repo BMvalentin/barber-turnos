@@ -1,11 +1,7 @@
 import type { NextAuthConfig, Session } from "next-auth";
 import type { JWT } from "next-auth/jwt";
 import { obtenerAmbitoBaseDatos } from "@/lib/conexion-base-datos";
-import { ROLES_USUARIO, type RolUsuario } from "@/types/usuario";
-
-function esRolUsuario(valor: unknown): valor is RolUsuario {
-  return typeof valor === "string" && ROLES_USUARIO.some((rol) => rol === valor);
-}
+import { esRolComercial } from "@/types/usuario";
 
 export const authConfig = {
   session: { strategy: "jwt" },
@@ -19,11 +15,10 @@ export const authConfig = {
         token.ambitoBaseDatos = ambito;
         token.id = user.id;
         token.role = user.role;
-        token.versionAccesoPlataforma = user.versionAccesoPlataforma;
         token.telefono = user.telefono;
         token.image = user.image;
       }
-      if (token.ambitoBaseDatos !== ambito) return null;
+      if (token.ambitoBaseDatos !== ambito || !esRolComercial(token.role)) return null;
 
       // El payload de useSession().update() viene del cliente: se recargan los
       // datos del perfil desde la BD en lugar de incorporarlos al JWT.
@@ -52,10 +47,7 @@ export const authConfig = {
 
       if (session.user){
         session.user.id = typeof token.id === "string" ? token.id : "";
-        session.user.role = esRolUsuario(token.role) ? token.role : "USER";
-        if (session.user.role === "DESARROLLADOR" && typeof token.versionAccesoPlataforma === "string") {
-          session.user.versionAccesoPlataforma = token.versionAccesoPlataforma;
-        }
+        session.user.role = esRolComercial(token.role) ? token.role : "USER";
         session.user.telefono = typeof token.telefono === "string" ? token.telefono : null;
         session.user.image = typeof token.image === "string" ? token.image : null;
       } 

@@ -1,5 +1,4 @@
 // components/admin/config/PaginaConfigSeccion.tsx
-import { moduloVisible } from "@/lib/modulos/consultas";
 import { obtenerConfigCacheada } from "@/lib/obtener-config-cacheada";
 import GeneralConfigForm from "@/components/admin/config/GeneralConfigForm";
 import { MODULOS_CONFIG, type IdModuloConfig } from "@/components/admin/config/modulos-config";
@@ -13,8 +12,6 @@ interface PaginaConfigSeccionProps {
 export default async function PaginaConfigSeccion({ seccion }: PaginaConfigSeccionProps) {
   if (!(await requerirAdmin())) redirect("/admin");
 
-  const reservas = await moduloVisible("RESERVAS_ONLINE");
-  if (!reservas && seccion === "apariencia") redirect("/admin/config");
   const config = await obtenerConfigCacheada();
   const modulo = MODULOS_CONFIG.find((modulo) => modulo.id === seccion);
 
@@ -26,7 +23,7 @@ export default async function PaginaConfigSeccion({ seccion }: PaginaConfigSecci
           <p>{modulo?.descripcion}</p>
         </div>
       </header>
-      <GeneralConfigForm initialData={config} seccionInicial={seccion} reservas={reservas} />
+      <GeneralConfigForm initialData={config} seccionInicial={seccion} />
     </div>
   );
 }

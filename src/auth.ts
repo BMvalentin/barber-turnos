@@ -1,4 +1,3 @@
-import { requerirModulo } from "@/lib/modulos/consultas";
 import NextAuth from "next-auth";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
@@ -10,20 +9,29 @@ import { vincularTurnosInvitadoDesdeGoogle } from "@/lib/turnos/vincular-turnos-
 import { registrarConsentimientosEnTransaccion } from "@/lib/legal/registrar-consentimiento";
 import { decidirIngresoGoogle } from "@/lib/legal/gate-google";
 import { leerIntencionConsentimiento } from "@/lib/legal/intencion-cookies";
+import { esRolComercial } from "@/types/usuario";
 import bcrypt from "bcryptjs";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
-  adapter: {
-    ...PrismaAdapter(prisma),
-    createUser: ({ email, name, emailVerified, image }) => prisma.$transaction(async (tx) => {
-      await requerirModulo("RESERVAS_ONLINE", tx);
-      return tx.user.create({ data: { email, name, emailVerified, image } });
-    }),
-  },
+  adapter: PrismaAdapter(prisma),
   session: { strategy: "jwt" }, // OAuth funciona mejor con JWT en NextAuth v5 si no quieres sesiones en DB
   callbacks: {
     ...authConfig.callbacks,
+    async jwt(parametros) {
+      const token = await authConfig.callbacks.jwt(parametros);
+      if (!token || parametros.user) return token;
+      if (typeof token.id !== "string") return null;
+
+      // Una cookie anterior puede conservar el rol que la cuenta tenía al ingresar.
+      const cuenta = await prisma.user.findUnique({
+        where: { id: token.id },
+        select: { role: true },
+      });
+      if (!cuenta || !esRolComercial(cuenta.role)) return null;
+      token.role = cuenta.role;
+      return token;
+    },
     /* Aceptación previa obligatoria para cuentas nuevas con Google. Este
        callback corre antes de `createUser` (ver @auth/core handle-login), por
        lo que devolver un string/false impide la creación de la cuenta. */
@@ -42,7 +50,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           },
           select: { user: { select: { role: true } } },
         });
-        if (cuenta?.user.role === "DESARROLLADOR") return false;
+        if (cuenta && !esRolComercial(cuenta.user.role)) return false;
         cuentaExistente = Boolean(cuenta);
       }
 
@@ -58,15 +66,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           where: { email: correo },
           select: { role: true },
         });
-        if (usuario?.role === "DESARROLLADOR") return false;
+        if (usuario && !esRolComercial(usuario.role)) return false;
         usuarioPorCorreo = Boolean(usuario);
       }
 
       // Cuenta nueva: se exige una intención de consentimiento vigente y firmada.
       const intencion = await leerIntencionConsentimiento();
-      if (!cuentaExistente && !usuarioPorCorreo) {
-        try { await requerirModulo("RESERVAS_ONLINE"); } catch { return "/login"; }
-      }
       const decision = decidirIngresoGoogle({
         cuentaExistente,
         usuarioPorCorreo,
@@ -128,14 +133,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         
         const user = await prisma.user.findUnique({ where: { email } });
         // Verificamos si tiene password (si entró con Google antes, no tendrá password)
-        if (!user || !user.password) return null;
+        if (!user?.password || !esRolComercial(user.role)) return null;
 
         // Esta comprobación debe vivir en el provider: la ruta estándar de
         // Auth.js no pasa por la Server Action del formulario de inicio.
         // Devolver null conserva el mismo error genérico de credenciales.
         if (!user.emailVerified) return null;
-        if (user.role === "DESARROLLADOR" && !user.versionAccesoPlataforma) return null;
-
         const isValid = await bcrypt.compare(password, user.password);
         if (!isValid) return null;
 
@@ -144,7 +147,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           name: user.name, 
           email: user.email, 
           role: user.role,
-          versionAccesoPlataforma: user.versionAccesoPlataforma,
           telefono: user.telefono,
         };
       },

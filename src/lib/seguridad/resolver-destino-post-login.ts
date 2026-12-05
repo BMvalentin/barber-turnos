@@ -1,6 +1,7 @@
-import { moduloVisible } from "@/lib/modulos/consultas";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import type { RolUsuario } from "@/types/usuario";
+import { esRolComercial, type RolUsuario } from "@/types/usuario";
+import { requerirSesion } from "./requerir-sesion";
 
 /* Destinos de navegación post-login según el estado persistido del perfil. */
 const RUTA_HOME = "/";
@@ -22,6 +23,16 @@ export function destinoSegunRol(rol: RolUsuario): string {
   return rol === "ADMIN" || rol === "EMPLEADO" ? RUTA_PANEL : RUTA_HOME;
 }
 
+/** Resuelve el ingreso de quien visita un formulario con una sesión todavía vigente. */
+export async function redirigirSesionIniciada() {
+  const sesion = await requerirSesion();
+  if (!sesion) return;
+  if (!tienePerfilCompleto(sesion.user)) redirect("/dashboard");
+
+  const destino = destinoSegunRol(sesion.user.role);
+  redirect(destino === RUTA_HOME ? "/dashboard?redireccion=post-login" : destino);
+}
+
 /**
  * Resuelve el destino post-login con datos persistidos en BD (fuente de
  * verdad, no la sesión JWT). Devuelve `null` cuando falta el teléfono: el
@@ -34,7 +45,6 @@ export async function obtenerDestinoPostLogin(
     where: { id: userId },
     select: { role: true, telefono: true },
   });
-  if (!usuario) return null;
-  if (usuario.role === "USER" && !(await moduloVisible("RESERVAS_ONLINE"))) return "/dashboard";
+  if (!usuario || !esRolComercial(usuario.role)) return null;
   return tienePerfilCompleto(usuario) ? destinoSegunRol(usuario.role) : null;
 }

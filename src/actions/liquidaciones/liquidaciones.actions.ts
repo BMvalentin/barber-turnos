@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requerirAdmin } from "@/lib/seguridad/requerir-admin";
-import { requerirModulo } from "@/lib/modulos/consultas";
+import { bloquearCajaAbierta } from "@/lib/finanzas/caja";
 import { importeFinanciero } from "@/lib/finanzas/moneda";
 import { fechaCivil, momentoFinanciero } from "@/lib/finanzas/fechas";
 import { estadoLiquidacion, saldoLiquidacion } from "@/lib/finanzas/saldo-liquidacion";
@@ -41,8 +41,8 @@ export async function guardarLiquidacion(_previo: ActionState, formulario: FormD
   const actorId = admin.user.id;
   try {
     const error = await prisma.$transaction(async (tx) => {
+      const caja = datos.operacion === "pagar" || datos.operacion === "adelantar" ? await bloquearCajaAbierta(tx) : undefined;
       if ("empleadoId" in datos) {
-        await requerirModulo("LIQUIDACIONES_EMPLEADOS", tx);
         const [empleado] = await tx.$queryRaw<{ id: string }[]>`
           SELECT b.id FROM barbero b INNER JOIN \`user\` u ON u.id = b.usuarioId
           WHERE b.id = ${datos.empleadoId} AND u.role = 'EMPLEADO' FOR UPDATE`;
@@ -60,7 +60,7 @@ export async function guardarLiquidacion(_previo: ActionState, formulario: FormD
           const pago = await tx.pago_empleado.create({ data: { clave: `adelanto:${actorId}:${datos.solicitud}`, empleadoId: empleado.id,
             medioId: datos.medioId, importe: datos.importe, fecha: datos.fecha, observaciones: datos.observaciones || null, actorId } });
           await registrarEventoFinanciero(tx, { id: `equipo:${pago.id}`, integracion: "PAGOS_MOVIMIENTOS", referencia: pago.id,
-            tipo: "EGRESO", importe: pago.importe, medioId: pago.medioId, fecha: pago.fecha, categoriaId: "egreso-adelantos", descripcion: "Adelanto al equipo", actorId });
+            tipo: "EGRESO", importe: pago.importe, medioId: pago.medioId, fecha: pago.fecha, categoriaId: "egreso-adelantos", descripcion: "Adelanto al equipo", actorId }, caja);
           return null;
         }
         const { fijo, variable, bono, concepto, desde, hasta } = datos;
@@ -86,7 +86,6 @@ export async function guardarLiquidacion(_previo: ActionState, formulario: FormD
         return null;
       }
 
-      // Estas operaciones resuelven una obligación existente y siguen disponibles con el módulo apagado.
       const [bloqueada] = await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM liquidacion_empleado WHERE id = ${datos.liquidacionId} FOR UPDATE`;
       if (!bloqueada) return "No se encontró la liquidación.";
@@ -106,7 +105,7 @@ export async function guardarLiquidacion(_previo: ActionState, formulario: FormD
           liquidacionId: liquidacion.id, medioId: datos.medioId, importe: datos.importe, fecha: datos.fecha,
           observaciones: datos.observaciones || null, actorId } });
         await registrarEventoFinanciero(tx, { id: `equipo:${pago.id}`, integracion: "PAGOS_MOVIMIENTOS", referencia: pago.id,
-          tipo: "EGRESO", importe: pago.importe, medioId: pago.medioId, fecha: pago.fecha, categoriaId: "egreso-sueldos", descripcion: "Pago al equipo", actorId });
+          tipo: "EGRESO", importe: pago.importe, medioId: pago.medioId, fecha: pago.fecha, categoriaId: "egreso-sueldos", descripcion: "Pago al equipo", actorId }, caja);
         const pagado = liquidacion.pagado + datos.importe;
         await tx.liquidacion_empleado.update({ where: { id: liquidacion.id }, data: { pagado,
           estado: estadoLiquidacion(liquidacion.total, pagado, liquidacion.aplicado) } });
@@ -131,6 +130,6 @@ export async function guardarLiquidacion(_previo: ActionState, formulario: FormD
     return { success: true, aviso: "Operación guardada." };
   } catch (error) {
     if (typeof error === "object" && error && "code" in error && error.code === "P2002") return { success: false, error: "Ya existe un registro para esta solicitud o período." };
-    return { success: false, error: "No se pudo guardar la operación. Revisá el estado del módulo y de la liquidación." };
+    return { success: false, error: "No se pudo guardar la operación. Actualizá la página y revisá el estado de la liquidación." };
   }
 }

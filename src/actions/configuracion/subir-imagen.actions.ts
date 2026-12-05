@@ -1,6 +1,5 @@
 "use server";
 
-import { requerirModulo } from "@/lib/modulos/consultas";
 import { uploadToCloudinary } from "@/lib/cloudinary-uploader/subir-uno";
 import { LIMITE_IMAGEN_CONFIGURACION_BYTES } from "@/lib/imagenes/limites-imagen-configuracion";
 import { exigirAdmin } from "@/lib/seguridad/exigir-admin";
@@ -15,9 +14,8 @@ async function uploadConfigImageBase(
     return { success: false, error: "No se recibió ningún archivo." };
   }
 
-  if (campo !== "logo") {
-    if (campo !== "favicon" && campo !== "backgroundImage") return { success: false, error: "Campo de imagen inválido." };
-    try { await requerirModulo("RESERVAS_ONLINE"); } catch { return { success: false, error: "El sitio público está deshabilitado." }; }
+  if (campo !== "logo" && campo !== "favicon" && campo !== "backgroundImage") {
+    return { success: false, error: "Campo de imagen inválido." };
   }
 
   const validacion = await validarArchivoImagen(file, {

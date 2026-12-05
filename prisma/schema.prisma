@@ -324,7 +324,9 @@ enum user_role {
   USER
   ADMIN
   EMPLEADO
-  DESARROLLADOR
+  // Valor histórico del ENUM de TiDB. Las cuentas migradas usan CUENTA_RETIRADA.
+  PLATAFORMA_HISTORICA @map("DESARROLLADOR")
+  CUENTA_RETIRADA
 }
 
 model auditoria_acceso_plataforma {
@@ -391,8 +393,23 @@ model medio_financiero {
   id          String       @id @default(cuid())
   nombre      String       @unique @db.VarChar(100)
   activo      Boolean      @default(true)
+  esEfectivo  Boolean      @default(false)
   movimientos movimiento[]
   pagosEmpleado pago_empleado[]
+}
+
+model caja {
+  id            String      @id
+  abierta       Boolean?    @unique
+  saldoInicial  BigInt
+  abiertaEn     DateTime    @default(now())
+  abiertaPor    String
+  cerradaEn     DateTime?
+  cerradaPor    String?
+  saldosCierre  Json?
+  movimientos   movimiento[]
+
+  @@index([cerradaEn, id])
 }
 
 model movimiento {
@@ -413,8 +430,11 @@ model movimiento {
   anuladoEn      DateTime?
   anuladoPor     String?
   motivoAnulacion String?              @db.VarChar(500)
+  cajaId         String?
+  enEfectivo     Boolean?
   categoria      categoria_movimiento @relation(fields: [categoriaId], references: [id], onDelete: Restrict)
   medio          medio_financiero     @relation(fields: [medioId], references: [id], onDelete: Restrict)
+  caja           caja?                @relation(fields: [cajaId], references: [id], onDelete: Restrict)
 
   @@index([fecha, id])
   @@index([anuladoEn, fecha])
@@ -422,6 +442,7 @@ model movimiento {
   @@index([medioId, fecha])
   @@index([actorId, fecha])
   @@index([origen, referencia])
+  @@index([cajaId, anuladoEn])
 }
 
 enum estado_liquidacion {

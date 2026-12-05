@@ -1,6 +1,5 @@
 "use server";
 
-import { requerirModulo } from "@/lib/modulos/consultas";
 import { prisma } from "@/lib/prisma";
 import { requerirSesion } from "@/lib/seguridad/requerir-sesion";
 import { requerirPanel } from "@/lib/seguridad/requerir-admin";
@@ -40,7 +39,6 @@ function esEstadoTurno(valor: string): valor is turno_estado {
 
 export async function getTurnos(page: number = 1, estadoFiltro?: string, fechaFiltro?: string, barberoIdFiltro?: string) {
   try {
-    await requerirModulo("AGENDA_INTERNA");
     if (!Number.isInteger(page) || page < 1) return { success: false, error: "Página inválida" };
     if (estadoFiltro && estadoFiltro !== "TODOS" && !esEstadoTurno(estadoFiltro)) {
       return { success: false, error: "Estado inválido" };
@@ -112,7 +110,6 @@ export async function getTurnos(page: number = 1, estadoFiltro?: string, fechaFi
 /** Devuelve los turnos de un mes para la agenda del panel. */
 export async function obtenerTurnosDelMes(mes: string): Promise<ActionState<TurnoListado[]>> {
   try {
-    await requerirModulo("AGENDA_INTERNA");
     if (!ESQUEMA_MES_AGENDA.safeParse(mes).success) {
       return { success: false, error: "Mes inválido" };
     }

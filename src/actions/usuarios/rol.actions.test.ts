@@ -91,19 +91,19 @@ describe("actualizarRolUsuario", () => {
     expect(mocks.transaccion).not.toHaveBeenCalled();
   });
 
-  it("rechaza un rol de plataforma enviado por una solicitud manipulada", async () => {
-    expect(await Reflect.apply(actualizarRolUsuario, null, [cuenta.id, "DESARROLLADOR"]))
+  it.each(["DESARROLLADOR", "CUENTA_RETIRADA"])("rechaza el valor interno o retirado %s cuando se intenta asignar", async (role) => {
+    expect(await Reflect.apply(actualizarRolUsuario, null, [cuenta.id, role]))
       .toMatchObject({ error: "Datos de rol inválidos" });
     expect(mocks.transaccion).not.toHaveBeenCalled();
   });
 
-  it("protege las cuentas de plataforma frente a cambios por ID", async () => {
-    mocks.usuario.findUnique.mockResolvedValue({ id: "plataforma", role: "DESARROLLADOR", esInvitado: false });
+  it("protege las cuentas retiradas frente a cambios por ID", async () => {
+    mocks.usuario.findUnique.mockResolvedValue({ id: "cuenta-retirada", role: "CUENTA_RETIRADA", esInvitado: false });
 
-    await expect(actualizarRolUsuario("plataforma", "USER")).resolves.toMatchObject({ error: "Usuario no encontrado" });
-    await expect(editarDatosUsuario("plataforma", { name: "Nombre", email: "persona@example.com", telefono: "" }))
+    await expect(actualizarRolUsuario("cuenta-retirada", "USER")).resolves.toMatchObject({ error: "Usuario no encontrado" });
+    await expect(editarDatosUsuario("cuenta-retirada", { name: "Nombre", email: "persona@example.com", telefono: "" }))
       .resolves.toMatchObject({ error: "Usuario no encontrado" });
-    await expect(eliminarUsuario("plataforma")).resolves.toMatchObject({ error: "Usuario no encontrado" });
+    await expect(eliminarUsuario("cuenta-retirada")).resolves.toMatchObject({ error: "Usuario no encontrado" });
     expect(mocks.usuario.update).not.toHaveBeenCalled();
     expect(mocks.transaccion).toHaveBeenCalledTimes(1);
   });

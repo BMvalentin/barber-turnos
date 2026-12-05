@@ -14,11 +14,9 @@ interface Props {
   alCambiar: (abierto: boolean) => void;
   ruta: string;
   rol: RolPanel;
-  agenda: boolean;
-  reservas: boolean;
 }
 
-export default function NavegacionMovilAdmin({ abierto, alCambiar, ruta, rol, agenda, reservas }: Props) {
+export default function NavegacionMovilAdmin({ abierto, alCambiar, ruta, rol }: Props) {
   const arrastre = useDragControls();
   const desplazamiento = useMotionValue(0);
   const reducirMovimiento = useReducedMotion();
@@ -29,7 +27,7 @@ export default function NavegacionMovilAdmin({ abierto, alCambiar, ruta, rol, ag
     rol === "ADMIN"
       ? { href: "/admin/config", nombre: "Ajustes", Icono: Settings }
       : { href: "/admin/servicio", nombre: "Servicios", Icono: Scissors },
-  ].filter(({ href }) => agenda || (href !== "/admin/turno" && href !== "/admin/servicio"));
+  ];
 
   return (
     <Dialog.Root
@@ -107,7 +105,7 @@ export default function NavegacionMovilAdmin({ abierto, alCambiar, ruta, rol, ag
             <Dialog.Description className="sr-only">
               Para cerrar, deslizá el encabezado hacia abajo, tocá fuera del menú o presioná Escape.
             </Dialog.Description>
-            <AdminSidebar movil colapsado={false} alCerrar={() => alCambiar(false)} rol={rol} agenda={agenda} reservas={reservas} />
+            <AdminSidebar movil colapsado={false} alCerrar={() => alCambiar(false)} rol={rol} />
           </motion.div>
         </Dialog.Content>
       </Dialog.Portal>

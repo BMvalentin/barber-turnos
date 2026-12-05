@@ -1,6 +1,5 @@
 "use server";
 
-import { requerirModulo } from "@/lib/modulos/consultas";
 import { prisma } from "@/lib/prisma";
 import { exigirAdmin } from "@/lib/seguridad/exigir-admin";
 import { revalidarExcepciones } from "@/lib/revalidar/revalidar-excepciones";
@@ -10,7 +9,6 @@ async function softDeleteExcepcionBase(
   formData: FormData
 ): Promise<ActionState> {
   try {
-    await requerirModulo("AGENDA_INTERNA");
     const id = formData.get("id");
 
     if (typeof id !== "string" || !id) return { success: false, error: "ID de cierre inválido" };

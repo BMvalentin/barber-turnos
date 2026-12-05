@@ -1,6 +1,5 @@
 "use server";
 
-import { requerirModulo } from "@/lib/modulos/consultas";
 import { prisma } from "@/lib/prisma";
 import { exigirAdmin } from "@/lib/seguridad/exigir-admin";
 import { revalidarServicios } from "@/lib/revalidar/revalidar-servicios";
@@ -10,7 +9,6 @@ const deleteservicioBase = async (
   formData: FormData,
 ): Promise<ActionState<{ id: string }>> => {
   try {
-    await requerirModulo("AGENDA_INTERNA");
     const id = formData.get("id") as string;
 
     if (!id || id.trim() === "") {

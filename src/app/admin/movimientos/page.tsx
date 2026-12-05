@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requerirAdmin } from "@/lib/seguridad/requerir-admin";
-import { moduloVisible } from "@/lib/modulos/consultas";
 import { prisma } from "@/lib/prisma";
 import { anularMovimiento, registrarMovimiento } from "@/actions/movimientos/movimientos.actions";
 import { consultarHistorialMovimientos, resumenPeriodosMovimientos } from "@/lib/finanzas/consultar-movimientos";
@@ -12,43 +11,48 @@ import { formatearHora } from "@/lib/utils/formatear-hora";
 import TotalesMovimientos from "@/components/finanzas/TotalesMovimientos";
 import FormularioFinanciero from "@/components/finanzas/FormularioFinanciero";
 import CatalogosMovimientos, { CAMPO_FINANCIERO } from "@/components/finanzas/CatalogosMovimientos";
+import PanelCaja, { HistorialCierresCaja } from "@/components/finanzas/PanelCaja";
 
 export default async function MovimientosPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   if (!(await requerirAdmin())) redirect("/admin");
-  const activo = await moduloVisible("MOVIMIENTOS");
-  const [historial, categorias, medios, periodos] = await Promise.all([
-    consultarHistorialMovimientos(await searchParams), prisma.categoria_movimiento.findMany({ orderBy: [{ tipo: "asc" }, { nombre: "asc" }] }),
-    prisma.medio_financiero.findMany({ orderBy: { nombre: "asc" } }), activo ? resumenPeriodosMovimientos() : [],
+  const parametros = await searchParams;
+  const [historial, categorias, medios, periodos, abierta] = await Promise.all([
+    consultarHistorialMovimientos(parametros), prisma.categoria_movimiento.findMany({ orderBy: [{ tipo: "asc" }, { nombre: "asc" }] }),
+    prisma.medio_financiero.findMany({ orderBy: { nombre: "asc" } }), resumenPeriodosMovimientos(),
+    prisma.caja.findUnique({ where: { abierta: true }, select: { id: true, abiertaEn: true, saldoInicial: true } }),
   ]);
   const { consulta } = historial;
   const urlPagina = (pagina: number) => `/admin/movimientos?${new URLSearchParams({ ...Object.fromEntries(Object.entries(consulta).filter(([, valor]) => typeof valor === "string" && valor).map(([k, v]) => [k, String(v)])), pagina: String(pagina) })}`;
 
   return <div className="admin-pagina">
-    <header className="admin-encabezado"><div><h1>{activo ? "Movimientos" : "Historial de movimientos"}</h1><p>Balance de operaciones registradas por moneda. No representa el saldo bancario ni el efectivo disponible.</p></div></header>
-    {activo && <>
-      <section aria-label="Resumen por período" className="grid gap-3 lg:grid-cols-3">
-        {periodos.map(({ nombre, totales }) => <div className="admin-card space-y-2 p-4" key={nombre}><h2 className="font-semibold">{nombre}</h2><TotalesMovimientos totales={totales} /></div>)}
-      </section>
+    <header className="admin-encabezado"><div><h1>Caja</h1></div></header>
+    <PanelCaja abierta={abierta} />
+    {abierta && (
       <details className="admin-card p-4"><summary className="cursor-pointer font-semibold">Registrar movimiento</summary>
         <div className="mt-4"><FormularioFinanciero accion={registrarMovimiento} texto="Registrar">
           <input type="hidden" name="solicitud" value={randomUUID()} />
+          <input type="hidden" name="cajaId" value={abierta.id} />
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <label>Tipo<select className={CAMPO_FINANCIERO} name="tipo"><option value="INGRESO">Ingreso</option><option value="EGRESO">Egreso</option></select></label>
             <label>Importe<input className={CAMPO_FINANCIERO} name="importe" inputMode="decimal" required /></label>
             <label>Moneda<select className={CAMPO_FINANCIERO} name="moneda">{MONEDAS_FINANCIERAS.map((moneda) => <option key={moneda}>{moneda}</option>)}</select></label>
             <label>Categoría<select className={CAMPO_FINANCIERO} name="categoriaId" required><option value="">Elegí una categoría</option>{categorias.filter((c) => c.activa).map((c) => <option value={c.id} key={c.id}>{c.nombre} · {c.tipo.toLowerCase()}</option>)}</select></label>
             <label>Medio de pago<select className={CAMPO_FINANCIERO} name="medioId" required><option value="">Elegí un medio</option>{medios.filter((m) => m.activo).map((m) => <option value={m.id} key={m.id}>{m.nombre}</option>)}</select></label>
-            <label>Fecha y hora<input className={CAMPO_FINANCIERO} name="fecha" type="datetime-local" required /></label>
             <label>Descripción<input className={CAMPO_FINANCIERO} name="descripcion" maxLength={200} required /></label>
             <label>Observaciones<textarea className={CAMPO_FINANCIERO} name="observaciones" maxLength={500} /></label>
           </div>
         </FormularioFinanciero></div>
       </details>
-      <CatalogosMovimientos categorias={categorias} medios={medios} />
-    </>}
+    )}
+    <HistorialCierresCaja expandirReciente={!abierta} paginaSolicitada={parametros.cierrePagina} />
+    <CatalogosMovimientos categorias={categorias} medios={medios} />
     <section className="space-y-3" aria-labelledby="historial-movimientos">
-      <h2 className="text-lg font-semibold" id="historial-movimientos">Historial</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold" id="historial-movimientos">{consulta.caja ? "Movimientos de la caja seleccionada" : "Historial de movimientos"}</h2>
+        {consulta.caja && <Link className="admin-control" href="/admin/movimientos#historial-movimientos">Ver todo el historial</Link>}
+      </div>
       <form className="admin-card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+        {consulta.caja && <input type="hidden" name="caja" value={consulta.caja} />}
         <label>Buscar<input className={CAMPO_FINANCIERO} name="buscar" defaultValue={consulta.buscar} maxLength={100} /></label>
         <label>Desde<input className={CAMPO_FINANCIERO} type="date" name="desde" defaultValue={consulta.desde} /></label>
         <label>Hasta<input className={CAMPO_FINANCIERO} type="date" name="hasta" defaultValue={consulta.hasta} /></label>
@@ -68,7 +72,7 @@ export default async function MovimientosPage({ searchParams }: { searchParams: 
             <p>Origen {m.origen.toLowerCase()} · Responsable {m.actorId}</p>
             {m.referencia && <p>Referencia {m.referencia}</p>}{m.observaciones && <p>{m.observaciones}</p>}
             {m.anuladoEn && <p>Anulado por {m.anuladoPor} el {formatearFecha(m.anuladoEn)} a las {formatearHora(m.anuladoEn)} · {m.motivoAnulacion}</p>}
-            {!m.anuladoEn && m.origen === "MANUAL" && <FormularioFinanciero accion={anularMovimiento} texto="Anular movimiento">
+            {!m.anuladoEn && m.origen === "MANUAL" && (!m.cajaId || m.cajaId === abierta?.id) && <FormularioFinanciero accion={anularMovimiento} texto="Anular movimiento">
               <input type="hidden" name="id" value={m.id} /><label>Motivo<input className={CAMPO_FINANCIERO} name="motivo" maxLength={500} required /></label>
             </FormularioFinanciero>}
           </div>
@@ -79,5 +83,11 @@ export default async function MovimientosPage({ searchParams }: { searchParams: 
         {consulta.pagina < historial.paginas && <Link className="admin-control" href={urlPagina(consulta.pagina + 1)}>Siguiente</Link>}
       </nav>
     </section>
+    <details className="admin-card space-y-3 p-4">
+      <summary className="cursor-pointer font-semibold">Movimientos por período</summary>
+      <div className="grid gap-3 lg:grid-cols-3">
+        {periodos.map(({ nombre, totales }) => <div className="min-w-0 space-y-2 p-3" key={nombre}><h2 className="font-semibold">{nombre}</h2><TotalesMovimientos totales={totales} /></div>)}
+      </div>
+    </details>
   </div>;
 }

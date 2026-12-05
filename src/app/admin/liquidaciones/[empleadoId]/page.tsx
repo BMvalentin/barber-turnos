@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requerirAdmin } from "@/lib/seguridad/requerir-admin";
-import { moduloVisible } from "@/lib/modulos/consultas";
 import { prisma } from "@/lib/prisma";
 import { consultarLiquidaciones } from "@/lib/finanzas/consultar-liquidaciones";
 import { saldoLiquidacion } from "@/lib/finanzas/saldo-liquidacion";
@@ -34,12 +33,11 @@ export default async function FichaLiquidacionesPage({ params, searchParams }: {
   if (!(await requerirAdmin())) redirect("/admin");
   const { empleadoId } = await params;
   if (!empleadoId || empleadoId.length > 191) notFound();
-  const activo = await moduloVisible("LIQUIDACIONES_EMPLEADOS");
   const empleado = await prisma.barbero.findFirst({ where: { id: empleadoId, OR: [
     { usuario: { role: "EMPLEADO" } }, { liquidaciones: { some: {} } }, { pagosEmpleado: { some: {} } },
   ] }, select: { nombre: true, porcentajeGanancia: true, condicionesPago: true, usuario: { select: { role: true } } } });
   if (!empleado) notFound();
-  const puedeEmitir = activo && empleado.usuario?.role === "EMPLEADO";
+  const puedeEmitir = empleado.usuario?.role === "EMPLEADO";
   const [datos, medios, adelantos] = await Promise.all([
     consultarLiquidaciones(await searchParams, empleadoId),
     prisma.medio_financiero.findMany({ where: { activo: true }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),

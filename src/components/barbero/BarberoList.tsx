@@ -17,7 +17,6 @@ type FiltroEstado = (typeof FILTROS)[number]["valor"];
 
 type PropiedadesListaBarberos = {
   barberos?: BarberoListado[];
-  agenda?: boolean;
   servicios?: ServicioOpcion[];
   diasLaborales?: DiaLaboral[];
   soloEdicionPropia?: boolean;
@@ -25,7 +24,6 @@ type PropiedadesListaBarberos = {
 
 export default function BarberoList({
   barberos = [],
-  agenda = true,
   servicios = [],
   diasLaborales = [],
   soloEdicionPropia = false,
@@ -56,7 +54,7 @@ export default function BarberoList({
   }
 
   if (soloEdicionPropia) {
-    return <PerfilBarbero agenda={agenda} barbero={barberos[0]} servicios={servicios} diasLaborales={diasLaborales} esEmpleado />;
+    return <PerfilBarbero barbero={barberos[0]} servicios={servicios} diasLaborales={diasLaborales} esEmpleado />;
   }
 
   return (
@@ -96,7 +94,7 @@ export default function BarberoList({
           </header>
           <ul className="space-y-2 lg:space-y-0">
             {barberosFiltrados.map((barbero) => (
-              <BarberoFila agenda={agenda} key={barbero.id} barbero={barbero} servicios={servicios} diasLaborales={diasLaborales} />
+              <BarberoFila key={barbero.id} barbero={barbero} servicios={servicios} diasLaborales={diasLaborales} />
             ))}
           </ul>
         </section>

@@ -1,7 +1,6 @@
 import { cache } from "react";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { moduloVisible } from "@/lib/modulos/consultas";
 
 export const OPCIONES_AVISOS_TURNO = {
   "correo:CREADO:cliente": "Turno registrado · correo al cliente",
@@ -32,7 +31,7 @@ export async function permiteAvisoTurno(canal: "push" | "correo", evento: string
   const clave = `${canal}:${evento}:${destinatario}`;
   if (!Object.hasOwn(OPCIONES_AVISOS_TURNO, clave)) return false;
   try {
-    return await moduloVisible("NOTIFICACIONES_TURNOS") && !(await obtenerAvisosDesactivados()).has(clave);
+    return !(await obtenerAvisosDesactivados()).has(clave);
   } catch {
     return false;
   }

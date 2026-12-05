@@ -8,7 +8,7 @@ vi.mock("@/lib/seguridad/requerir-sesion", () => ({ requerirSesion: mocks.sesion
 it("comprueba en servidor que un empleado solo use el canal manual en su propia agenda", async () => {
   mocks.panel.mockResolvedValue({ rol: "EMPLEADO", barberoId: "propio", session: { user: { id: "cuenta" } } });
   await expect(autorizarCanalReserva(true, "otro")).resolves.toBeNull();
-  await expect(autorizarCanalReserva(true, "propio")).resolves.toMatchObject({ modulo: "AGENDA_INTERNA" });
+  await expect(autorizarCanalReserva(true, "propio")).resolves.toMatchObject({ barberoPropio: "propio" });
 });
 
 it("impide renovar un bloqueo público como si fuera manual", () => {

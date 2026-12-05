@@ -1,4 +1,3 @@
-import { moduloVisible } from "@/lib/modulos/consultas";
 import { Suspense } from "react";
 import { getDiasLaborales } from "@/actions/horarios/listar.actions";
 import { obtenerBarberosParaHorarios } from "@/lib/consultas/obtener-barberos-para-horarios";
@@ -10,7 +9,6 @@ import { redirect } from "next/navigation";
 export default async function HorariosLaboralesPage() {
   const contexto = await requerirPanel();
   if (!contexto) redirect("/dashboard");
-  if (!(await moduloVisible("AGENDA_INTERNA"))) redirect("/admin");
   const esEmpleado = contexto.rol === "EMPLEADO";
   const barberoId = esEmpleado ? contexto.barberoId ?? undefined : undefined;
   if (esEmpleado && !barberoId) redirect("/admin/barbero/perfil");

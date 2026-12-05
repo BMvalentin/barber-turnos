@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({
   clientes: vi.fn(),
 }));
 
-vi.mock("@/lib/modulos/consultas", () => ({ requerirModulo: async () => {}, moduloVisible: async () => true }));
 vi.mock("@/lib/prisma", () => ({ prisma: { user: { findMany: mocks.clientes } } }));
 vi.mock("@/lib/seguridad/requerir-sesion", () => ({ requerirSesion: mocks.sesion }));
 vi.mock("@/lib/seguridad/requerir-admin", () => ({ requerirPanel: mocks.panel }));

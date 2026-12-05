@@ -1,6 +1,5 @@
 "use server";
 
-import { requerirModulo } from "@/lib/modulos/consultas";
 import { obtenerConfiguracionPush } from "@/lib/notificaciones/configuracion-push";
 import { endpointPush, obtenerHashEndpoint, suscripcionPush } from "@/lib/notificaciones/suscripcion-push";
 import { prisma } from "@/lib/prisma";
@@ -52,7 +51,6 @@ export async function guardarSuscripcionPush(suscripcion: unknown): Promise<Resu
 
   try {
     await prisma.$transaction(async (tx) => {
-      await requerirModulo("NOTIFICACIONES_TURNOS", tx);
       try {
         await tx.suscripcion_push.upsert({ where, create: { ...where, ...datos }, update: datos, select: { id: true } });
       } catch (error) {

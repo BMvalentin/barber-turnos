@@ -12,7 +12,6 @@ vi.mock("@/lib/seguridad/requerir-sesion", () => ({ requerirSesion: mocks.requer
 vi.mock("@/lib/notificaciones/configuracion-push", () => ({
   obtenerConfiguracionPush: () => ({ publicKey: "clave-publica-de-prueba" }),
 }));
-vi.mock("@/lib/modulos/consultas", () => ({ requerirModulo: async () => {} }));
 vi.mock("@/lib/prisma", () => ({
   prisma: { $transaction: (fn: (tx: unknown) => unknown) => fn({ suscripcion_push: { upsert: mocks.upsert } }), suscripcion_push: { findUnique: mocks.findUnique, upsert: mocks.upsert, deleteMany: mocks.deleteMany } },
 }));

@@ -1,6 +1,5 @@
 "use server";
 
-import { ModuloNoDisponibleError, requerirModulo } from "@/lib/modulos/consultas";
 import { prisma } from "@/lib/prisma";
 import { registerSchema } from "@/lib/zod";
 import bcrypt from "bcryptjs";
@@ -41,7 +40,6 @@ export const registerAction = async (prevState: ActionState, formData: FormData)
     }
     const hashedPassword = await bcrypt.hash(password, 10);
     await prisma.$transaction(async (tx) => {
-      await requerirModulo("RESERVAS_ONLINE", tx);
       const usuario = await tx.user.create({
         data: { email, name, password: hashedPassword, role: "USER" },
       });
@@ -67,7 +65,6 @@ export const registerAction = async (prevState: ActionState, formData: FormData)
     for (const k of [clave, claveIp]) limitadorDeIntentos.limpiarIntentos(k);
     return { success: true, email, aviso };
   } catch (error) {
-    if (error instanceof ModuloNoDisponibleError) return { error: "El registro público está deshabilitado." };
     console.error("Error en el registro de usuario:", error instanceof Error ? error.name : "desconocido");
     return { error: "No se pudo completar el registro. Intentá de nuevo." };
   }

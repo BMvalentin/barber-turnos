@@ -1,5 +1,4 @@
 import { congelarComision, registrarCambioCobroManual } from "@/lib/finanzas/eventos-turno";
-import { requerirModulo } from "@/lib/modulos/consultas";
 import { prisma } from "@/lib/prisma";
 import { interpretarErrorTurno } from "@/lib/interpretar-error-turno";
 import { INCLUDE_TURNO_CON_DETALLE } from "@/lib/turno-con-detalle";
@@ -67,13 +66,6 @@ export async function actualizarTurnoEnTransaccion(
 
         if (parametros.estadoPagoPrevio !== turnoAnterior.estadoPago) {
           throw new Error("PAGO_MODIFICADO");
-        }
-
-        if (turnoAnterior.servicioId !== parametros.servicioId || turnoAnterior.barberoId !== parametros.barberoId ||
-            turnoAnterior.horarioReservado.getTime() !== parametros.horario.getTime() ||
-            !esEstadoActivo(turnoAnterior.estado) ||
-            (turnoAnterior.estado === ESTADOS_TURNO[1] && parametros.estado === ESTADOS_TURNO[0])) {
-          await requerirModulo("AGENDA_INTERNA", tx);
         }
 
         const debeValidarReserva = esEstadoActivo(parametros.estado);
