@@ -318,6 +318,7 @@ model PageConfig {
   transferenciaActiva  Boolean  @default(true)
   mostrarAvisoSeniaPendiente Boolean @default(true)
   backgroundImage    String?  @db.Text
+  decoracionesTemporales Json?
 }
 
 enum user_role {

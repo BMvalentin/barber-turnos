@@ -7,6 +7,7 @@ import { exigirAdmin } from "@/lib/seguridad/exigir-admin";
 import { esColorHexValido } from "@/lib/contraste/es-color-hex-valido";
 import type { PageConfigData } from "@/types/page-config";
 import { COLORES_TEMA_POR_DEFECTO } from "@/lib/contraste/colores-tema-por-defecto";
+import { esquemaDecoracionesTemporales } from "@/lib/decoraciones-temporales/esquema";
 
 const esquemaColor = z
   .string()
@@ -16,6 +17,18 @@ async function updatePageConfigBase(
   data: PageConfigData
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    let decoracionesTemporales: PageConfigData["decoracionesTemporales"];
+    if (data.decoracionesTemporales !== undefined) {
+      const resultadoDecoraciones = esquemaDecoracionesTemporales.safeParse(data.decoracionesTemporales);
+      if (!resultadoDecoraciones.success) {
+        return {
+          success: false,
+          error: resultadoDecoraciones.error.issues[0]?.message ?? "La programación de las decoraciones no es válida.",
+        };
+      }
+      decoracionesTemporales = resultadoDecoraciones.data;
+    }
+
     if (data.primaryColor !== undefined && !esquemaColor.safeParse(data.primaryColor).success)
       return { success: false, error: "Formato de color inválido. Usá #RRGGBB (ej.: #d97706)." };
     if (data.secondaryColor !== undefined && !esquemaColor.safeParse(data.secondaryColor).success)
@@ -64,6 +77,7 @@ async function updatePageConfigBase(
         ...(data.mostrarAvisoSeniaPendiente !== undefined && {
           mostrarAvisoSeniaPendiente: data.mostrarAvisoSeniaPendiente,
         }),
+        ...(decoracionesTemporales !== undefined && { decoracionesTemporales }),
       },
       create: {
         id: 1,
@@ -86,6 +100,7 @@ async function updatePageConfigBase(
         transferenciaBanco: data.transferenciaBanco || "",
         transferenciaActiva: data.transferenciaActiva ?? true,
         mostrarAvisoSeniaPendiente: data.mostrarAvisoSeniaPendiente ?? true,
+        ...(decoracionesTemporales !== undefined && { decoracionesTemporales }),
       },
     };
     await prisma.pageConfig.upsert(opciones);

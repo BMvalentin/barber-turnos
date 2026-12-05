@@ -1,0 +1,242 @@
+.guirnalda {
+  position: fixed;
+  z-index: 60;
+  inset: 0 0 auto;
+  height: 2rem;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.alambre {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 1.5rem;
+}
+
+.alambre path {
+  fill: none;
+  stroke: rgb(214 176 104 / 72%);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.bombilla {
+  position: absolute;
+  top: 0.65rem;
+  width: 0.72rem;
+  height: 1.05rem;
+  border-radius: 48% 48% 46% 46%;
+  background: currentColor;
+  filter: drop-shadow(0 0 6px currentColor) drop-shadow(0 0 14px currentColor);
+  animation: brillo-calido 3.8s ease-in-out infinite;
+}
+
+.bombilla::before {
+  position: absolute;
+  top: -0.12rem;
+  left: 31%;
+  width: 38%;
+  height: 0.17rem;
+  border-radius: 2px 2px 1px 1px;
+  background: #c5b99f;
+  content: "";
+}
+
+.bombilla::after {
+  position: absolute;
+  top: 0.18rem;
+  left: 25%;
+  width: 0.13rem;
+  height: 0.25rem;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 88%);
+  content: "";
+}
+
+.bombilla:nth-of-type(2n) {
+  top: 0.9rem;
+  animation-delay: -1.1s;
+}
+
+.bombilla:nth-of-type(3n) {
+  top: 0.5rem;
+  animation-delay: -2.2s;
+}
+
+.bombilla:nth-of-type(1) { left: 5%; }
+.bombilla:nth-of-type(2) { left: 16%; }
+.bombilla:nth-of-type(3) { left: 27%; }
+.bombilla:nth-of-type(4) { left: 38%; }
+.bombilla:nth-of-type(5) { left: 50%; }
+.bombilla:nth-of-type(6) { left: 62%; }
+.bombilla:nth-of-type(7) { left: 74%; }
+.bombilla:nth-of-type(8) { left: 86%; }
+.bombilla:nth-of-type(9) { left: 96%; }
+
+.bombilla[data-color="0"] {
+  color: #ff514c;
+}
+
+.bombilla[data-color="1"] {
+  color: #ffd05d;
+}
+
+.bombilla[data-color="2"] {
+  color: #48d895;
+}
+
+.bombilla[data-color="3"] {
+  color: #579aff;
+}
+
+.bombilla[data-color="4"] {
+  color: #f2f6ff;
+}
+
+.guirnalda[data-intensidad="suave"] .bombilla {
+  animation-duration: 5s;
+  opacity: 0.78;
+}
+
+.guirnalda[data-intensidad="intensa"] .bombilla {
+  animation-duration: 3.2s;
+}
+
+.nieve {
+  position: fixed;
+  z-index: 45;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.acumulacion {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  width: 100%;
+  height: clamp(3.25rem, 10vh, 7rem);
+}
+
+.regalo,
+.muneco {
+  position: absolute;
+  bottom: 0.4rem;
+  width: clamp(2.5rem, 5vw, 4rem);
+  height: auto;
+  filter: drop-shadow(0 5px 9px rgb(17 23 33 / 20%));
+}
+
+.regalo {
+  left: clamp(0.75rem, 3vw, 2.5rem);
+  transform: translate3d(var(--paralaje-regalo-x, 0px), var(--paralaje-regalo-y, 0px), 0);
+}
+
+.muneco {
+  right: clamp(0.75rem, 3vw, 2.5rem);
+  transform: translate3d(var(--paralaje-muneco-x, 0px), var(--paralaje-muneco-y, 0px), 0) rotate(var(--giro-muneco, 0deg));
+  transform-origin: 50% 100%;
+}
+
+.particula {
+  position: absolute;
+  top: -0.5rem;
+  width: 0.78rem;
+  height: 0.78rem;
+  color: rgb(218 233 251 / 92%);
+  filter: drop-shadow(0 0 3px rgb(184 211 245 / 42%));
+  animation: caer-nieve 18s linear infinite;
+}
+
+.copo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  stroke-width: 2.3;
+}
+
+.particula:nth-child(8n + 1) { left: 3%; --deriva: 2vw; width: 0.8rem; height: 0.8rem; animation-duration: 19s; animation-delay: -11s; }
+.particula:nth-child(8n + 2) { left: 15%; --deriva: -3vw; width: 1.1rem; height: 1.1rem; animation-duration: 24s; animation-delay: -5s; }
+.particula:nth-child(8n + 3) { left: 28%; --deriva: 4vw; width: 0.65rem; height: 0.65rem; animation-duration: 16s; animation-delay: -14s; }
+.particula:nth-child(8n + 4) { left: 40%; --deriva: -2vw; width: 0.95rem; height: 0.95rem; animation-duration: 22s; animation-delay: -8s; }
+.particula:nth-child(8n + 5) { left: 53%; --deriva: 3vw; width: 1.2rem; height: 1.2rem; animation-duration: 17s; animation-delay: -2s; }
+.particula:nth-child(8n + 6) { left: 66%; --deriva: -4vw; width: 0.72rem; height: 0.72rem; animation-duration: 25s; animation-delay: -17s; }
+.particula:nth-child(8n + 7) { left: 79%; --deriva: 2vw; width: 1rem; height: 1rem; animation-duration: 20s; animation-delay: -10s; }
+.particula:nth-child(8n) { left: 93%; --deriva: -3vw; width: 1.15rem; height: 1.15rem; animation-duration: 23s; animation-delay: -6s; }
+
+.nieve[data-intensidad="suave"] .particula {
+  opacity: 0.52;
+  animation-duration: 25s;
+}
+
+.nieve[data-intensidad="intensa"] .particula {
+  color: rgb(235 244 255 / 98%);
+  filter: drop-shadow(0 0 5px rgb(184 211 245 / 70%));
+  animation-duration: 13s;
+}
+
+.guirnalda[data-pausado="true"] .bombilla,
+.nieve[data-pausado="true"] .particula {
+  animation-play-state: paused;
+}
+
+@keyframes brillo-calido {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
+@keyframes caer-nieve {
+  0% { opacity: 0; transform: translate3d(0, -5vh, 0); }
+  12% { opacity: 0.65; }
+  86% { opacity: 0.55; }
+  100% { opacity: 0; transform: translate3d(var(--deriva, 2vw), 108vh, 0) rotate(160deg); }
+}
+
+@media (max-width: 640px) {
+  .particula:nth-child(n + 9) {
+    display: none;
+  }
+
+  .bombilla {
+    width: 0.62rem;
+    height: 0.9rem;
+  }
+
+  .particula:nth-child(8n + 2),
+  .particula:nth-child(8n + 5),
+  .particula:nth-child(8n + 8) {
+    width: 0.95rem;
+    height: 0.95rem;
+  }
+
+  .acumulacion {
+    height: 4.5rem;
+  }
+
+  .regalo,
+  .muneco {
+    width: 2.6rem;
+    bottom: 0.2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bombilla,
+  .particula {
+    animation: none;
+  }
+
+  .particula:nth-child(8n + 1) { top: 14%; }
+  .particula:nth-child(8n + 2) { top: 28%; }
+  .particula:nth-child(8n + 3) { top: 41%; }
+  .particula:nth-child(8n + 4) { top: 55%; }
+  .particula:nth-child(8n + 5) { top: 68%; }
+  .particula:nth-child(8n + 6) { top: 79%; }
+  .particula:nth-child(8n + 7) { top: 89%; }
+  .particula:nth-child(8n) { top: 96%; }
+  .particula { opacity: 0.32; }
+  .regalo,
+  .muneco { transform: none; }
+}

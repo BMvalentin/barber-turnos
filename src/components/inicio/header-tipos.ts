@@ -3,6 +3,7 @@ import type { Dispatch, RefObject, SetStateAction } from "react";
 
 export interface HeaderProps {
   config?: { name?: string | null; logo?: string | null } | null;
+  gorroNavideno?: boolean;
 }
 
 export interface NavegacionEscritorioHeaderProps {

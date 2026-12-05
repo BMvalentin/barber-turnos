@@ -23,6 +23,7 @@ import type {
   PageConfigData,
 } from "@/types/page-config";
 import { COLORES_TEMA_POR_DEFECTO } from "@/lib/contraste/colores-tema-por-defecto";
+import { DECORACIONES_TEMPORALES_PREDETERMINADAS, esquemaDecoracionesTemporales } from "@/lib/decoraciones-temporales/esquema";
 
 interface GeneralConfigFormProps {
   initialData: DatosConfiguracionInicial | null;
@@ -53,6 +54,7 @@ export default function GeneralConfigForm({ initialData, seccionInicial }: Gener
     transferenciaBanco: initialData?.transferenciaBanco || "",
     transferenciaActiva: initialData?.transferenciaActiva ?? true,
     mostrarAvisoSeniaPendiente: initialData?.mostrarAvisoSeniaPendiente ?? true,
+    decoracionesTemporales: initialData?.decoracionesTemporales ?? DECORACIONES_TEMPORALES_PREDETERMINADAS,
   });
 
   const primaryColor = formData.primaryColor || COLORES_TEMA_POR_DEFECTO.primario;
@@ -66,6 +68,16 @@ export default function GeneralConfigForm({ initialData, seccionInicial }: Gener
 
   const manejarCambioTransferenciaActiva = (activa: boolean) => {
     setFormData((prev) => ({ ...prev, transferenciaActiva: activa }));
+  };
+
+  const manejarCambioDecoracion = (identificador: string, configuracion: DatosConfiguracion["decoracionesTemporales"][string]) => {
+    setFormData((prev) => ({
+      ...prev,
+      decoracionesTemporales: {
+        ...prev.decoracionesTemporales,
+        [identificador]: configuracion,
+      },
+    }));
   };
 
   const aplicarPlantilla = (plantilla: PlantillaColor) => {
@@ -110,6 +122,14 @@ export default function GeneralConfigForm({ initialData, seccionInicial }: Gener
         !esColorHexValido(colorFondo)
       ) {
         toast.error("Color inválido", { description: "Usá el formato #RRGGBB (ej.: #d97706)." });
+        return;
+      }
+
+      const resultadoDecoraciones = esquemaDecoracionesTemporales.safeParse(formData.decoracionesTemporales);
+      if (!resultadoDecoraciones.success) {
+        toast.error("Revisá la programación navideña", {
+          description: resultadoDecoraciones.error.issues[0]?.message ?? "Las fechas no son válidas.",
+        });
         return;
       }
     }
@@ -187,6 +207,8 @@ export default function GeneralConfigForm({ initialData, seccionInicial }: Gener
             nombreNegocio={formData.name}
             aplicarPlantilla={aplicarPlantilla}
             manejarCambio={manejarCambio}
+            decoracionesTemporales={formData.decoracionesTemporales}
+            manejarCambioDecoracion={manejarCambioDecoracion}
           />
         )}
 
