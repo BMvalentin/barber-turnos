@@ -37,6 +37,8 @@ export type EntradaNavegacion = ItemNavegacion | GrupoDesplegable;
 export interface GrupoNavegacion {
   titulo: string;
   tituloPorRol?: Partial<Record<RolPanel, string>>;
+  desplegable?: boolean;
+  icono?: LucideIcon;
   items: EntradaNavegacion[];
 }
 
@@ -90,6 +92,8 @@ export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
   },
   {
     titulo: "Finanzas",
+    desplegable: true,
+    icono: Landmark,
     items: [
       { titulo: "Caja", href: "/admin/movimientos", icono: Landmark, roles: ["ADMIN"] },
       { titulo: "Métricas", href: "/admin/metricas", icono: ChartNoAxesCombined, roles: ["ADMIN"] },

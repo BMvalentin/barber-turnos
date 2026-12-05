@@ -2,7 +2,7 @@ import ResumenLiquidacionesInicio from "@/components/finanzas/ResumenLiquidacion
 import ResumenMovimientosInicio from "@/components/finanzas/ResumenMovimientosInicio";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Scissors } from "lucide-react";
+import { ChevronDown, CircleDollarSign, Scissors } from "lucide-react";
 import { AgendaResumen } from "@/components/panel/AgendaResumen";
 import { DetailCard } from "@/components/panel/DetailCard";
 import { DetalleVentasEquipo } from "@/components/panel/DetalleVentasEquipo";
@@ -54,17 +54,28 @@ export default async function AdminDashboard({ searchParams }: {
       </header>
 
       {esAdmin && <Link href="/admin/turno/pendientes" className="admin-control w-fit">Turnos por resolver</Link>}
-      {esAdmin && <ResumenMovimientosInicio />}
-      <ResumenLiquidacionesInicio contexto={contexto} />
-      <div className="grid gap-2.5">
-        <div className={`grid gap-4 ${propio && equipo ? "@min-[48rem]:grid-cols-2" : ""}`}>
-          {propio && <ResumenVentas titulo="Mis ventas" ventas={propio.ventas} ganancia={propio.ganancia} />}
-          {equipo && <ResumenVentas titulo={propio ? "Ventas del equipo" : "Ventas de la barbería"} ventas={equipo.ventas} />}
+      <details className="group space-y-4">
+        <summary className="admin-card flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--page-focus-ring)] sm:px-5 [&::-webkit-details-marker]:hidden">
+          <span className="flex items-center gap-2.5 font-semibold">
+            <CircleDollarSign className="size-[18px] shrink-0 text-[var(--page-primary-tinta)]" aria-hidden="true" />
+            Finanzas
+          </span>
+          <ChevronDown className="size-4 shrink-0 text-[var(--admin-texto-secundario)] transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+        </summary>
+        <div className="space-y-4">
+          {esAdmin && <ResumenMovimientosInicio />}
+          <ResumenLiquidacionesInicio contexto={contexto} />
+          <div className="grid gap-2.5">
+            <div className={`grid gap-4 ${propio && equipo ? "@min-[48rem]:grid-cols-2" : ""}`}>
+              {propio && <ResumenVentas titulo="Mis ventas" ventas={propio.ventas} ganancia={propio.ganancia} />}
+              {equipo && <ResumenVentas titulo={propio ? "Ventas del equipo" : "Ventas de la barbería"} ventas={equipo.ventas} />}
+            </div>
+            <p className="text-sm text-[var(--admin-texto-muted)]">
+              Importes según la fecha del turno y el pago registrado. Se excluyen los turnos cancelados.
+            </p>
+          </div>
         </div>
-        <p className="text-sm text-[var(--admin-texto-muted)]">
-          Importes según la fecha del turno y el pago registrado. Se excluyen los turnos cancelados.
-        </p>
-      </div>
+      </details>
 
       <div className="grid items-start gap-4 @min-[44rem]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <AgendaResumen {...agenda} personal={Boolean(propio)} />

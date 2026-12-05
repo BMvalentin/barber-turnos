@@ -45,7 +45,6 @@ export function ImageCarousel({ slides }: { slides: ServicioSlide[] }) {
     offset: ["start start", "end end"],
   });
   const desplazamiento = useTransform(scrollYProgress, [0, 1], [0, -medidas.distancia]);
-  const progreso = useTransform(scrollYProgress, [0, 1], [0, 1]);
   const altura = medidas.habilitado && medidas.distancia > 0
     ? `calc(100svh + ${medidas.distancia}px)`
     : undefined;
@@ -127,11 +126,6 @@ export function ImageCarousel({ slides }: { slides: ServicioSlide[] }) {
             </motion.div>
           </div>
 
-          {usarSticky && (
-            <div className={styles.progreso} aria-hidden="true">
-              <motion.span style={{ scaleX: progreso }} />
-            </div>
-          )}
           {!usarSticky && medidas.distancia > 0 && slides.length > 1 && (
             <p className={styles.pistaTactil}>Deslizá para explorar <span aria-hidden="true">→</span></p>
           )}
