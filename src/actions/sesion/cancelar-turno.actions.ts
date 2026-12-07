@@ -1,5 +1,6 @@
 "use server";
 
+import { registrarCancelacionServicio } from "@/lib/finanzas/eventos-turno";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
@@ -63,10 +64,12 @@ export async function cancelTurno(turnoId: string): Promise<ActionState> {
 
       if (actualizacion.count !== 1) return null;
 
-      return tx.turno.findUnique({
+      const turno = await tx.turno.findUnique({
         where: { id: turnoId },
         include: INCLUDE_TURNO_CON_DETALLE,
       });
+      if (turno) await registrarCancelacionServicio(tx, turno);
+      return turno;
     });
 
     if (!turnoActualizado) {

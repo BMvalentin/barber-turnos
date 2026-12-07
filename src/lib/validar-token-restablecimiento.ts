@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { hashearTokenVerificacion } from "@/lib/seguridad/hashear-token-verificacion";
 import { esIdentificadorDeRestablecimiento } from "@/lib/seguridad/prefijo-token-restablecimiento";
+import { esRolComercial } from "@/types/usuario";
 
 /**
  * Consume un token de restablecimiento vigente y, de forma atómica, reemplaza
@@ -28,16 +29,17 @@ export async function restablecerPasswordConToken(
         return false;
       }
 
+      await transaccion.$queryRaw`SELECT id FROM \`user\` WHERE id = ${encontrado.userId} FOR UPDATE`;
+      const usuario = await transaccion.user.findUnique({
+        where: { id: encontrado.userId },
+        select: { emailVerified: true, role: true },
+      });
+      if (!usuario || !esRolComercial(usuario.role)) return false;
+
       const eliminado = await transaccion.verificacion_usuario.deleteMany({
         where: { id: encontrado.id, token: tokenHasheado, expires: { gt: ahora } },
       });
       if (eliminado.count !== 1) return false;
-
-      const usuario = await transaccion.user.findUnique({
-        where: { id: encontrado.userId },
-        select: { emailVerified: true },
-      });
-      if (!usuario) return false;
 
       await transaccion.user.update({
         where: { id: encontrado.userId },

@@ -26,8 +26,8 @@ function esVigente(venceEn: number, ahora = Date.now()) {
   return venceEn > ahora && venceEn <= ahora + VIGENCIA_CACHE_TURNOS_MS;
 }
 
-export function claveDisponibilidad(mes: string, barberoId: string, exclusion?: ExclusionDisponibilidad) {
-  const clave = `${PREFIJO_CACHE}${obtenerAmbitoBaseDatosLocal()}:${mes}:${encodeURIComponent(barberoId)}`;
+export function claveDisponibilidad(mes: string, barberoId: string, exclusion?: ExclusionDisponibilidad, manual = false) {
+  const clave = `${PREFIJO_CACHE}${obtenerAmbitoBaseDatosLocal()}:${mes}:${encodeURIComponent(barberoId)}${manual ? ":manual" : ""}`;
   return exclusion ? `${clave}:${encodeURIComponent(exclusion.turnoId)}:${encodeURIComponent(exclusion.usuarioId)}` : clave;
 }
 
@@ -84,10 +84,11 @@ function leerEntrada(clave: string, exclusion?: ExclusionDisponibilidad) {
   }
 }
 
-async function pedirAgendas(mes: string, barberos: string[], exclusion?: ExclusionDisponibilidad, actualizar?: boolean) {
+async function pedirAgendas(mes: string, barberos: string[], exclusion?: ExclusionDisponibilidad, actualizar?: boolean, manual = false) {
   const parametros = new URLSearchParams({ mes });
   for (const id of barberos) parametros.append("barberoId", id);
   if (exclusion) parametros.set("turnoIdAExcluir", exclusion.turnoId);
+  if (manual) parametros.set("manual", "1");
   if (actualizar) parametros.set("actualizar", "1");
   try {
     const respuesta = await fetch(`/api/turnos/disponibilidad?${parametros}`, { cache: "no-store" });
@@ -100,10 +101,10 @@ async function pedirAgendas(mes: string, barberos: string[], exclusion?: Exclusi
   }
 }
 
-function iniciarConsultas(mes: string, barberos: string[], exclusion?: ExclusionDisponibilidad, actualizar?: boolean) {
-  const respuesta = pedirAgendas(mes, barberos, exclusion, actualizar);
+function iniciarConsultas(mes: string, barberos: string[], exclusion?: ExclusionDisponibilidad, actualizar?: boolean, manual = false) {
+  const respuesta = pedirAgendas(mes, barberos, exclusion, actualizar, manual);
   for (const id of barberos) {
-    const clave = claveDisponibilidad(mes, id, exclusion);
+    const clave = claveDisponibilidad(mes, id, exclusion, manual);
     const peticion: Peticion = respuesta.then((agendas) => {
       // Una consulta anterior a un conflicto puede terminar después de la nueva.
       if (pendientes.get(clave) !== peticion) return pendientes.get(clave) ?? leerDisponibilidadEnMemoria(clave);
@@ -126,18 +127,18 @@ function iniciarConsultas(mes: string, barberos: string[], exclusion?: Exclusion
   }
 }
 
-export async function precargarDisponibilidadMensual(mes: string, barberos: readonly string[]) {
+export async function precargarDisponibilidadMensual(mes: string, barberos: readonly string[], manual = false) {
   limpiarVencidas();
   const ids = [...new Set(barberos)];
   const faltantes = ids.filter((id) => {
-    const clave = claveDisponibilidad(mes, id);
+    const clave = claveDisponibilidad(mes, id, undefined, manual);
     return !pendientes.has(clave) && !leerEntrada(clave);
   });
   for (let indice = 0; indice < faltantes.length; indice += MAX_BARBEROS_POR_CONSULTA) {
-    iniciarConsultas(mes, faltantes.slice(indice, indice + MAX_BARBEROS_POR_CONSULTA));
+    iniciarConsultas(mes, faltantes.slice(indice, indice + MAX_BARBEROS_POR_CONSULTA), undefined, false, manual);
   }
   const agendas = await Promise.all(ids.map((id) => {
-    const clave = claveDisponibilidad(mes, id);
+    const clave = claveDisponibilidad(mes, id, undefined, manual);
     return pendientes.get(clave) ?? leerEntrada(clave);
   }));
   return agendas.every(Boolean);
@@ -147,27 +148,28 @@ export async function precargarDisponibilidadInicial(
   barberos: readonly string[],
   fecha: Date = new Date(),
   exclusion?: ExclusionDisponibilidad & { barberoId: string },
+  manual = false,
 ) {
   const inicio = parseISO(obtenerFechaSola(fecha));
   const mes = format(inicio, "yyyy-MM");
   const [actual, siguiente, agendaEditable] = await Promise.all([
-    precargarDisponibilidadMensual(mes, exclusion ? barberos.filter((id) => id !== exclusion.barberoId) : barberos),
-    precargarDisponibilidadMensual(format(addMonths(inicio, 1), "yyyy-MM"), barberos),
-    exclusion ? consultarDisponibilidadMensual(mes, exclusion.barberoId, exclusion) : true,
+    precargarDisponibilidadMensual(mes, exclusion ? barberos.filter((id) => id !== exclusion.barberoId) : barberos, manual),
+    precargarDisponibilidadMensual(format(addMonths(inicio, 1), "yyyy-MM"), barberos, manual),
+    exclusion ? consultarDisponibilidadMensual(mes, exclusion.barberoId, exclusion, false, manual) : true,
   ]);
   return actual && siguiente && Boolean(agendaEditable);
 }
 
-export function consultarDisponibilidadMensual(mes: string, barberoId: string, exclusion?: ExclusionDisponibilidad, actualizar = false) {
+export function consultarDisponibilidadMensual(mes: string, barberoId: string, exclusion?: ExclusionDisponibilidad, actualizar = false, manual = false) {
   limpiarVencidas();
-  const clave = claveDisponibilidad(mes, barberoId, exclusion);
+  const clave = claveDisponibilidad(mes, barberoId, exclusion, manual);
   if (!actualizar) {
     const pendiente = pendientes.get(clave);
     if (pendiente) return pendiente;
     const entrada = leerEntrada(clave, exclusion);
     if (entrada) return Promise.resolve(entrada);
   }
-  iniciarConsultas(mes, [barberoId], exclusion, actualizar);
+  iniciarConsultas(mes, [barberoId], exclusion, actualizar, manual);
   return pendientes.get(clave) ?? Promise.resolve(undefined);
 }
 
@@ -180,6 +182,7 @@ export function invalidarDisponibilidadLocal(barberoId: string, fecha: string) {
   }
   try {
     window.localStorage.removeItem(clave);
+    window.localStorage.removeItem(`${clave}:manual`);
   } catch {
     // La invalidación en memoria sigue siendo efectiva.
   }

@@ -8,6 +8,7 @@ import PagoSuccessPage from "@/app/pago/success/page";
 import { confirmarPagoTurno } from "@/actions/mercadopago/confirmar-pago.actions";
 import { crearPreferenciaPago } from "@/actions/mercadopago/crear-preferencia.actions";
 import { POST } from "./route";
+import { registrarAcreditacionMP, registrarReversionMP } from "@/lib/finanzas/eventos-turno";
 
 const dobles = vi.hoisted(() => ({
   after: vi.fn<(tarea: () => Promise<void>) => void>(),
@@ -35,8 +36,13 @@ vi.mock("mercadopago", () => ({
 vi.mock("@/lib/mercadopago/obtener-cliente", () => ({
   obtenerClienteMP: async () => ({ accessToken: "TEST-sintetico" }),
 }));
+vi.mock("@/lib/finanzas/eventos-turno", () => ({ registrarAcreditacionMP: vi.fn(), registrarReversionMP: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({
-  prisma: { turno: { findUnique: dobles.buscarTurno, updateMany: dobles.actualizarTurno } },
+  prisma: {
+    turno: { findUnique: dobles.buscarTurno, updateMany: dobles.actualizarTurno },
+    $transaction: (operacion: (tx: { turno: object; $queryRaw: () => Promise<unknown[]> }) => unknown) =>
+      operacion({ turno: { findUnique: dobles.buscarTurno, updateMany: dobles.actualizarTurno }, $queryRaw: async () => [] }),
+  },
 }));
 vi.mock("@/lib/revalidar/revalidar-cache-turno", () => ({ revalidarCacheTurno: dobles.revalidar }));
 vi.mock("@/lib/email/enviar-email-turno-seguro", () => ({ enviarEmailTurnoSeguro: dobles.enviarAlCliente }));
@@ -123,11 +129,15 @@ describe("retorno y webhook de Mercado Pago", () => {
     dobles.buscarTurno.mockImplementation(async ({ where }: { where: { id: string } }) =>
       where.id === turno.id ? { ...turno } : null);
     dobles.actualizarTurno.mockImplementation(async ({ where, data }: {
-      where: { id: string; estado: string | { in: string[] }; mpPaymentId?: string };
+      where: { id: string; estado?: string | { in: string[] }; mpPaymentId?: string;
+        OR?: { estado?: string | { in: string[] }; estadoPago?: { in: string[] } }[] };
+
       data: Partial<Turno>;
     }) => {
-      const estados = typeof where.estado === "string" ? [where.estado] : where.estado.in;
-      if (where.id !== turno.id || !estados.includes(turno.estado) ||
+      const aceptaEstado = (filtro?: string | { in: string[] }) =>
+        filtro === undefined || (typeof filtro === "string" ? filtro === turno.estado : filtro.in.includes(turno.estado));
+      if (where.id !== turno.id || !aceptaEstado(where.estado) ||
+          (where.estado === undefined && where.OR?.length && !where.OR.some(({ estado, estadoPago }) => aceptaEstado(estado) && (!estadoPago || estadoPago.in.includes(turno.estadoPago)))) ||
           (where.mpPaymentId !== undefined && where.mpPaymentId !== turno.mpPaymentId)) {
         return { count: 0 };
       }
@@ -219,6 +229,19 @@ describe("retorno y webhook de Mercado Pago", () => {
     expect(turno).toMatchObject({ estado: "CANCELADO", estadoPago: "CANCELADO", claveSlot: null });
     expect(renderToStaticMarkup(await PagoStatusPage(retorno()))).toContain("Pago no acreditado");
     expect(dobles.after).toHaveBeenCalledTimes(1);
+  });
+
+  it("separa la comisión del proveedor y registra una devolución parcial sin cancelar el turno", async () => {
+    dobles.buscarPago.mockResolvedValueOnce({
+      ...pago, transaction_amount_refunded: 30, fee_details: [
+        { type: "mercadopago_fee", fee_payer: "collector", amount: 13.21 },
+        { type: "financing_fee", fee_payer: "payer", amount: 40 },
+      ],
+    });
+    expect((await POST(notificacion())).status).toBe(200);
+    expect(turno.estado).toBe("CONFIRMADO");
+    expect(registrarAcreditacionMP).toHaveBeenCalledWith(expect.anything(), turno.id, "123", 200, BigInt(1321));
+    expect(registrarReversionMP).toHaveBeenCalledWith(expect.anything(), turno.id, "123", "refunded", 30);
   });
 
   it("rechaza una notificación sin firma válida y oculta el turno a otra cuenta", async () => {

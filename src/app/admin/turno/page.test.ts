@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   obtenerBarberosFiltroTurnos: vi.fn(),
 }));
 
+vi.mock("next/navigation", () => ({ redirect: (ruta: string) => { throw new Error(ruta); } }));
 vi.mock("@/components/turno/gestion/TurnoManager", () => ({ default: vi.fn() }));
 vi.mock("@/lib/seguridad/requerir-admin", () => ({ requerirPanel: mocks.requerirPanel }));
 vi.mock("@/lib/consultas/obtener-barberos-filtro-turnos", () => ({
@@ -22,6 +23,7 @@ const administrador = { id: "perfil-admin", nombre: "Profesional administrador",
 describe("agenda administrativa", () => {
   beforeEach(() => {
     vi.stubGlobal("React", React);
+    mocks.obtenerBarberosFiltroTurnos.mockClear();
     mocks.requerirPanel.mockResolvedValue({
       rol: "ADMIN",
       barberoId: administrador.id,
@@ -32,6 +34,12 @@ describe("agenda administrativa", () => {
   });
 
   afterEach(() => vi.unstubAllGlobals());
+
+  it("restringe la ruta de Agenda para personas sin acceso al panel", async () => {
+    mocks.requerirPanel.mockResolvedValue(null);
+    await expect(AdminTurnoPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("/dashboard");
+    expect(mocks.obtenerBarberosFiltroTurnos).not.toHaveBeenCalled();
+  });
 
   it("usa el filtro del equipo para la agenda general y difiere el catálogo de reservas", async () => {
     const pagina = await AdminTurnoPage({ searchParams: Promise.resolve({}) });

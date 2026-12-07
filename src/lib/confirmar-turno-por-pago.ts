@@ -1,3 +1,4 @@
+import { registrarAcreditacionMP } from "@/lib/finanzas/eventos-turno";
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { ESTADOS_TURNO } from "@/lib/constants";
@@ -29,6 +30,7 @@ export async function confirmarTurnoPorPago(args: {
   montoPago: number;
   paymentId: string;
   tipoPago?: string;
+  comisionProveedor?: bigint;
 }): Promise<ResultadoConfirmacionPago> {
   const turno = await prisma.turno.findUnique({
     where: { id: args.turnoId },
@@ -37,9 +39,10 @@ export async function confirmarTurnoPorPago(args: {
 
   if (!turno) return { ok: false, error: "Turno no encontrado" };
 
+  const cancelado = turno.estado === ESTADOS_TURNO[3];
   const validacion = evaluarPagoTurno({
     turnoId: turno.id,
-    estado: turno.estado,
+    estado: cancelado ? ESTADOS_TURNO[0] : turno.estado,
     tipoPagoAlmacenado: turno.tipoPago,
     precioCongelado: Number(turno.precioCongelado),
     seniaCongelada: Number(turno.seniaCongelada),
@@ -55,6 +58,26 @@ export async function confirmarTurnoPorPago(args: {
       return { ok: false, error: "El pago no coincide con el turno confirmado" };
     }
     return { ok: true, yaConfirmado: true, turnoId: turno.id };
+  }
+
+  if (cancelado) {
+    const guardado = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM turno WHERE id = ${turno.id} FOR UPDATE`;
+      const actual = await tx.turno.findUnique({ where: { id: turno.id } });
+      if (!actual || actual.estado !== ESTADOS_TURNO[3] || actual.metodoPago !== "MERCADO_PAGO" ||
+          !(actual.mpPreferenceId || actual.mpPaymentId) || (actual.mpPaymentId && actual.mpPaymentId !== args.paymentId) ||
+          !actual.precioCongelado.eq(turno.precioCongelado) || !actual.seniaCongelada.eq(turno.seniaCongelada)) return false;
+      const evidencia = await tx.evento_financiero.findUnique({ where: { id: `mp:${args.paymentId}` }, select: { referencia: true } });
+      if (evidencia) return evidencia.referencia === turno.id;
+      await registrarAcreditacionMP(tx, turno.id, args.paymentId, args.montoPago, args.comisionProveedor);
+      await tx.turno.update({ where: { id: turno.id }, data: {
+        estadoPago: validacion.nuevoEstadoPago, tipoPago: validacion.tipoPagoGuardar, mpPaymentId: args.paymentId,
+      } });
+      return true;
+    });
+    if (!guardado) return { ok: false, error: "El pago no coincide con un cobro iniciado para el turno cancelado" };
+    revalidarCacheTurno(turno.barberoId, obtenerFechaSola(turno.horarioReservado), turno.userId);
+    return { ok: true, turnoId: turno.id };
   }
 
   if ((turno.metodoPago === "TRANSFERENCIA" && !turno.mpPreferenceId) ||
@@ -74,19 +97,24 @@ export async function confirmarTurnoPorPago(args: {
     metodoPago: "MERCADO_PAGO",
     mpPaymentId: args.paymentId,
   };
-  const resultado = await prisma.turno.updateMany({
-    where: {
-      id: turno.id,
-      estado: ESTADOS_TURNO[0],
-      claveSlot,
-      metodoPago: turno.metodoPago,
-      estadoPago: turno.estadoPago,
-      mpPaymentId: turno.mpPaymentId,
-      tipoPago: turno.tipoPago,
-      precioCongelado: turno.precioCongelado,
-      seniaCongelada: turno.seniaCongelada,
-    },
-    data: cambios,
+  const resultado = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM \`turno\` WHERE id = ${turno.id} FOR UPDATE`;
+    const guardado = await tx.turno.updateMany({
+      where: {
+        id: turno.id,
+        estado: ESTADOS_TURNO[0],
+        claveSlot,
+        metodoPago: turno.metodoPago,
+        estadoPago: turno.estadoPago,
+        mpPaymentId: turno.mpPaymentId,
+        tipoPago: turno.tipoPago,
+        precioCongelado: turno.precioCongelado,
+        seniaCongelada: turno.seniaCongelada,
+      },
+      data: cambios,
+    });
+    if (guardado.count === 1) await registrarAcreditacionMP(tx, turno.id, args.paymentId, args.montoPago, args.comisionProveedor);
+    return guardado;
   });
   if (resultado.count === 0) {
     const turnoActual = await prisma.turno.findUnique({

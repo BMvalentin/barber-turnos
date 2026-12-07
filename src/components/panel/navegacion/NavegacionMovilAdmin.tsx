@@ -39,7 +39,8 @@ export default function NavegacionMovilAdmin({ abierto, alCambiar, ruta, rol }: 
     >
       <nav
         aria-label="Accesos rápidos de administración"
-        className="admin-barra-movil fixed right-[max(0.75rem,env(safe-area-inset-right))] left-[max(0.75rem,env(safe-area-inset-left))] z-30 mx-auto grid max-w-sm grid-cols-4 gap-1 rounded-full border border-[var(--admin-border)] p-1.5 shadow-lg shadow-black/10 admin-escritorio:hidden"
+        className="admin-barra-movil fixed right-[max(0.75rem,env(safe-area-inset-right))] left-[max(0.75rem,env(safe-area-inset-left))] z-30 mx-auto grid max-w-sm gap-1 rounded-full border border-[var(--admin-border)] p-1.5 shadow-lg shadow-black/10 admin-escritorio:hidden"
+        style={{ gridTemplateColumns: `repeat(${accesos.length + 1}, minmax(0, 1fr))` }}
       >
         {accesos.map(({ href, nombre, Icono }) => {
           const activo = ruta === href || (href === "/admin/config"

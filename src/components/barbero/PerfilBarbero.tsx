@@ -109,7 +109,7 @@ export default function PerfilBarbero({ barbero, servicios, diasLaborales, pendi
           perfilPropio={perfilPropio || esEmpleado}
           onClose={() => establecerModalAbierto(false)}
         />
-      ) : pendientes.length > 0 ? (
+      ) : !esEmpleado && pendientes.length > 0 ? (
         <ModalPerfilIncompleto pendientes={pendientes} esEmpleado={esEmpleado} alCompletar={() => establecerModalAbierto(true)} />
       ) : null}
     </>

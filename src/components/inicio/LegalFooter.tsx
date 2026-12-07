@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { listarDocumentosLegales } from "@/lib/legal/documentos";
+import { FooterAcordeon } from "@/components/inicio/FooterAcordeon";
 
 export function LegalFooter() {
   const documentos = listarDocumentosLegales();
@@ -9,10 +10,7 @@ export function LegalFooter() {
   }));
 
   return (
-    <div>
-      <h3 className="mb-1 text-xs font-bold uppercase tracking-widest text-[var(--page-primary-tinta)]">
-        Legal
-      </h3>
+    <FooterAcordeon titulo="Legal">
       <nav aria-label="Documentos legales" className="flex flex-col items-start">
         {enlaces.map((enlace) => (
           <Link
@@ -24,6 +22,6 @@ export function LegalFooter() {
           </Link>
         ))}
       </nav>
-    </div>
+    </FooterAcordeon>
   );
 }

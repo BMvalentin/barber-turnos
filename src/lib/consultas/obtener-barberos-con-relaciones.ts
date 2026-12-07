@@ -1,16 +1,17 @@
 import { cachearConsulta } from "@/lib/cache";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "../../../generated/prisma/client";
 
 const obtenerBarberosConRelacionesCacheados = cachearConsulta(
   async (barberoId: string | null, soloEmpleados: boolean) => {
+    const consulta = {
+      where: barberoId ? { id: barberoId } : soloEmpleados ? { usuario: { role: "EMPLEADO" } } : undefined,
+      orderBy: { nombre: "asc" },
+    } satisfies Prisma.barberoFindManyArgs;
+    const usuario = { select: { id: true, email: true } } as const;
     const barberos = await prisma.barbero.findMany({
-    where: barberoId ? { id: barberoId } : soloEmpleados ? { usuario: { role: "EMPLEADO" } } : undefined,
-    include: {
-      usuario: { select: { id: true, email: true } },
-      servicios: { include: { servicio: true } },
-      horarios: { include: { dia: true, margenLaboral: true } },
-    },
-    orderBy: { nombre: "asc" },
+      ...consulta,
+      include: { usuario, servicios: { include: { servicio: true } }, horarios: { include: { dia: true, margenLaboral: true } } },
     });
 
     // Decimal no es serializable hacia Client Components: se expone como número.

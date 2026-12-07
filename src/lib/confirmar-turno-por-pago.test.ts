@@ -10,8 +10,13 @@ const dependencias = vi.hoisted(() => ({
 }));
 
 vi.mock("next/server", () => ({ after: dependencias.after }));
+vi.mock("@/lib/finanzas/eventos-turno", () => ({ registrarAcreditacionMP: vi.fn(), registrarReversionMP: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({
-  prisma: { turno: { findUnique: dependencias.buscarTurno, updateMany: dependencias.confirmarTurno } },
+  prisma: {
+    turno: { findUnique: dependencias.buscarTurno, updateMany: dependencias.confirmarTurno },
+    $transaction: (operacion: (tx: { turno: object; $queryRaw: () => Promise<unknown[]> }) => unknown) =>
+      operacion({ turno: { findUnique: dependencias.buscarTurno, updateMany: dependencias.confirmarTurno }, $queryRaw: async () => [] }),
+  },
 }));
 vi.mock("@/lib/email/enviar-emails-turno-confirmado", () => ({ enviarEmailsTurnoConfirmado: dependencias.enviarEmails }));
 vi.mock("@/lib/revalidar/revalidar-cache-turno", () => ({ revalidarCacheTurno: vi.fn() }));

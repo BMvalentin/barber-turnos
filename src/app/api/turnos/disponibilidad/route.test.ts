@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "./route";
 
-const mocks = vi.hoisted(() => ({ sesion: vi.fn(), admin: vi.fn(), agenda: vi.fn(), agendaActual: vi.fn() }));
+const mocks = vi.hoisted(() => ({ sesion: vi.fn(), admin: vi.fn(), panel: vi.fn(), agenda: vi.fn(), agendaActual: vi.fn() }));
 vi.mock("@/lib/seguridad/requerir-sesion", () => ({ requerirSesion: mocks.sesion }));
-vi.mock("@/lib/seguridad/requerir-admin", () => ({ requerirAdmin: mocks.admin }));
+vi.mock("@/lib/seguridad/requerir-admin", () => ({ requerirAdmin: mocks.admin, requerirPanel: mocks.panel }));
 vi.mock("@/lib/disponibilidad-mensual-cacheada", () => ({
   calcularCapacidadMensual: mocks.agendaActual,
   obtenerCapacidadMensualCacheada: mocks.agenda,
@@ -21,6 +21,15 @@ beforeEach(() => {
 });
 
 describe("API de disponibilidad de turnos", () => {
+  it("permite consultar el canal público y restringe el canal manual según la sesión", async () => {
+    const parametros = "mes=2026-11&barberoId=uno";
+    expect((await consulta(parametros)).status).toBe(200);
+    expect((await consulta(parametros + "&manual=1")).status).toBe(403);
+    mocks.panel.mockResolvedValue({ rol: "EMPLEADO", barberoId: "uno", session: { user: { id: "empleado" } } });
+    expect((await consulta(parametros + "&manual=1")).status).toBe(200);
+    expect((await consulta(parametros.replace("uno", "dos") + "&manual=1")).status).toBe(403);
+  });
+
   it("valida el mes y requiere una sesión", async () => {
     expect((await consulta("mes=2026-13&barberoId=uno")).status).toBe(400);
     mocks.sesion.mockResolvedValueOnce(null);

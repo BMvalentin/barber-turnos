@@ -34,10 +34,13 @@
     "next-auth": "^5.0.0-beta.32",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "react-is": "^19.2.3",
+    "recharts": "^3.11.3",
     "resend": "^6.18.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.4.0",
     "web-push": "^4.0.0",
+    "write-excel-file": "^4.1.1",
     "zod": "^4.2.1"
   },
   "devDependencies": {

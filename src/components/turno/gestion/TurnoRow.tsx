@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useTransition } from "react";
 import { Clock } from "lucide-react";
 import BadgeEstadoTurno from "./BadgeEstadoTurno";
@@ -153,6 +154,9 @@ export default function TurnoRow({
   );
   const acciones = (
     <>
+      {esAdminUsuario && turno.estado === "PENDIENTE" && (
+        <Link href={`/pago/turno/${turno.id}`} className="admin-control">Abrir cobro online</Link>
+      )}
       {esDueno && datosTransferencia && (
         <PagoPendienteTurno
           turno={turno}

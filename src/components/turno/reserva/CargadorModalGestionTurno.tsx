@@ -109,6 +109,7 @@ export default function CargadorModalGestionTurno(props: PropsModalGestionTurno)
           datos.barberos.map(({ id }) => id),
           turnoInicial?.horarioReservado,
           exclusion,
+          vistaAdministrativa,
         );
         return disponibles ? { datos } : { error: "No pudimos cargar los horarios." };
       };

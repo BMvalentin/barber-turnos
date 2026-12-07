@@ -48,6 +48,7 @@ export default function SeccionContacto({
             className={CLASES_INPUT}
           />
         </div>
+
         <div>
           <label htmlFor="config-mapa" className="mb-1.5 block text-sm font-medium text-[var(--admin-texto-secundario)]">
             URL del mapa insertado
@@ -76,6 +77,7 @@ export default function SeccionContacto({
             className={CLASES_INPUT}
           />
         </div>
+
       </div>
     </div>
   );

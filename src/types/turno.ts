@@ -71,7 +71,7 @@ export type TurnoConDetalle = Omit<
       servicio: true;
     };
   }>,
-  "precioCongelado" | "seniaCongelada" | "servicio"
+  "precioCongelado" | "seniaCongelada" | "elegibleComision" | "porcentajeAlCompletar" | "servicio"
 > & {
   precioCongelado: number;
   seniaCongelada: number;
@@ -96,13 +96,13 @@ export type TurnoPagoConfirmado = Omit<
       barbero: { select: { nombre: true } };
     };
   }>,
-  "precioCongelado" | "seniaCongelada"
+  "precioCongelado" | "seniaCongelada" | "elegibleComision" | "porcentajeAlCompletar"
 > & { precioCongelado: number; seniaCongelada: number };
 
 /* Turno sin relaciones (completedTurno). */
 export type TurnoResumen = Omit<
   Prisma.turnoGetPayload<Prisma.turnoDefaultArgs>,
-  "precioCongelado" | "seniaCongelada"
+  "precioCongelado" | "seniaCongelada" | "elegibleComision" | "porcentajeAlCompletar"
 > & { precioCongelado: number; seniaCongelada: number };
 
 /* Turno listado (getTurnos del admin/dashboard), sin claves ni referencias de pago. */

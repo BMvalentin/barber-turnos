@@ -1,3 +1,4 @@
+import { permiteAvisoTurno } from "@/lib/notificaciones/politica-turnos";
 import { createHash } from "node:crypto";
 import { sendNotification, WebPushError } from "web-push";
 import { ESTADOS_TURNO_ACTIVOS } from "@/lib/constants";
@@ -42,6 +43,9 @@ export async function enviarAvisoPushTurno(turno: TurnoParaAviso, tipo: TipoAvis
   const configuracion = obtenerConfiguracionPush();
   if (!configuracion) return { enviados: 0, reintentar: false };
   const esParaBarbero = tipo === "NUEVO_BARBERO";
+  if (!(await permiteAvisoTurno("push", tipo, esParaBarbero ? "barbero" : "cliente"))) {
+    return { enviados: 0, reintentar: false };
+  }
   const destino = esParaBarbero ? "/admin/turno?agenda=personal" : "/dashboard?tab=turnos";
   const tag = createHash("sha256").update(`${turno.id}:${destino}`).digest("hex").slice(0, 32);
   const mensaje = JSON.stringify({ ...mensajes[tipo], tag, destino });

@@ -1,0 +1,11 @@
+# Progreso de arquitectura modular
+
+> Registro histórico de la etapa modular. El comportamiento vigente se documenta en [Despliegue del sistema completo](despliegue-sistema-completo.md).
+
+- Etapas 1 a 3 integradas. La validación anterior cubrió los permisos de plataforma, ambos canales de reserva, el cierre de turnos y la concurrencia entre creación y apagado en MariaDB local.
+- Etapa 4. Cobros y avisos tienen controles de entrada. El apagado conserva webhooks, conciliación y credenciales. Los correos de cancelación al cliente y al profesional quedan operativos. Las reglas de seña rechazan apagar Cobros con Reservas activa cuando hay servicios activos con seña. Pasaron 40 pruebas dirigidas antes de habilitar los interruptores.
+- Etapa 5. Movimientos independientes con centavos enteros, totales por moneda, catálogos, historial y anulación auditada. Prueba con MariaDB temporal superada en el escenario Solo Movimientos, incluida la concurrencia al anular.
+- Etapa 6. Liquidaciones, adelantos y pagos manuales en ARS. La prueba local confirmó independencia, titularidad, pagos concurrentes y aplicación única de adelantos. Se puede saldar una obligación anterior con el módulo apagado.
+- Etapa 7. Integraciones opcionales, asientos únicos para cobros y pagos efectivos, ajustes por cancelaciones y devoluciones y conciliación explícita. La anulación auditada de un pago erróneo conserva el registro, corrige el saldo de la liquidación y excluye su movimiento asociado. Un adelanto ya aplicado se corrige mediante un ajuste posterior.
+- Cierre. La suite completa pasó 231 pruebas en una copia limpia. La base temporal aceptó 19 migraciones, conservó usuario, turno, pago y configuración de muestra y quedó sin diferencias con Prisma. Tres pruebas de integración cubrieron las diez configuraciones aprobadas, dependencias inválidas, versiones de sesión revocadas, cobros y devoluciones concurrentes, acreditación tardía, conciliación y correcciones. Las cuatro pantallas financieras se renderizaron con el CSS del repositorio sin desbordes a 360, 390 y 1280 px.
+- El ensayo usó datos ficticios y respuestas simuladas de Mercado Pago. La ventana autorizada y la verificación con credenciales reales se describen en `despliegue-modular.md`.

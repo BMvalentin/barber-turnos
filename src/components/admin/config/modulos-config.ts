@@ -20,7 +20,7 @@ export const MODULOS_CONFIG: ModuloConfig[] = [
   { id: "ubicacion-contacto", etiqueta: "Ubicación y contacto", descripcion: "Indicá dónde queda tu barbería y cómo pueden contactarte tus clientes." },
   { id: "ajustes-pago", etiqueta: "Ajustes de pago", descripcion: "Configurá los avisos relacionados con las señas." },
   { id: "medios-pago", etiqueta: "Configuración de pagos", descripcion: "Administrá los medios de pago que ofrecés a tus clientes." },
-  { id: "apariencia", etiqueta: "Apariencia", descripcion: "Personalizá los colores del sitio público de tu barbería." },
+  { id: "apariencia", etiqueta: "Apariencia", descripcion: "Personalizá los colores y las decoraciones temporales del sitio público." },
   { id: "imagenes", etiqueta: "Imágenes", descripcion: "Actualizá el logo, el icono del navegador y la imagen de portada." },
 ];
 
@@ -36,6 +36,6 @@ export const CAMPOS_POR_MODULO: Record<IdModuloConfig, Array<keyof DatosConfigur
     "transferenciaBanco",
     "transferenciaActiva",
   ],
-  apariencia: ["primaryColor", "secondaryColor", "bgColor"],
+  apariencia: ["primaryColor", "secondaryColor", "bgColor", "decoracionesTemporales"],
   imagenes: ["logo", "favicon", "backgroundImage"],
 };

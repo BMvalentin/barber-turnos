@@ -20,6 +20,12 @@ const ESTADOS = {
     icono: CheckCircle2,
     color: "bg-emerald-100 text-emerald-800",
   },
+  acreditacionTardia: {
+    titulo: "Pago acreditado en un turno cancelado",
+    descripcion: "La reserva sigue cancelada. Contactá al comercio para resolver el importe acreditado.",
+    icono: Clock,
+    color: "bg-amber-100 text-amber-800",
+  },
   pendiente: {
     titulo: "Pago pendiente",
     descripcion: "Tu pago está siendo procesado. Te notificaremos cuando se confirme el turno.",

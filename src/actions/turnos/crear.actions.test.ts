@@ -52,6 +52,20 @@ beforeEach(() => {
 });
 
 describe("reserva personal", () => {
+  it("rechaza la entrada manual sin permiso aunque una sesión pueda reservar por su cuenta", async () => {
+    dependencias.requerirSesion.mockResolvedValue({ user: { id: "cuenta", role: "USER" } });
+    await expect(createTurno({}, formulario())).resolves.toMatchObject({ success: false, error: "No autorizado" });
+    expect(dependencias.crearTurnoEnTransaccion).not.toHaveBeenCalled();
+  });
+
+  it("respeta la disponibilidad vigente aunque la pestaña siga abierta", async () => {
+    dependencias.requerirSesion.mockResolvedValue({ user: { id: "cuenta", role: "USER" } });
+    dependencias.crearTurnoEnTransaccion.mockResolvedValue({ ok: false, error: "Horario ocupado" });
+    await expect(reservarTurnoPropio({}, formulario())).resolves.toMatchObject({ success: false, error: "Horario ocupado" });
+    expect(dependencias.crearTurnoEnTransaccion).toHaveBeenCalledWith(expect.objectContaining({ desdePanel: false, userId: "cuenta" }));
+    expect(dependencias.after).not.toHaveBeenCalled();
+  });
+
   it.each(["USER", "ADMIN", "EMPLEADO"])("reserva para la sesión %s aunque el formulario incluya datos de gestión", async (role) => {
     dependencias.requerirSesion.mockResolvedValue({ user: { id: "cuenta", role } });
     const datos = formulario();
@@ -64,6 +78,7 @@ describe("reserva personal", () => {
     expect(dependencias.requerirPanel).not.toHaveBeenCalled();
     expect(dependencias.crearTurnoEnTransaccion).toHaveBeenCalledWith(expect.objectContaining({
       userId: "cuenta",
+      desdePanel: false,
       clienteNuevo: undefined,
       estadoPago: "PENDIENTE",
       confirmarSinSeña: true,
@@ -91,6 +106,7 @@ describe("reserva personal", () => {
     await expect(createTurno({}, datos)).resolves.toMatchObject({ success: true });
     expect(dependencias.crearTurnoEnTransaccion).toHaveBeenCalledWith(expect.objectContaining({
       userId: "otro-cliente",
+      desdePanel: true,
       confirmarSinSeña: false,
     }));
   });

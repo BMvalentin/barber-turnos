@@ -48,12 +48,22 @@ describe("listarUsuarios", () => {
     expect(resultado.data).toMatchObject({ totalResultados: 3, contadores: { todos: 28 } });
     expect(mocks.count).toHaveBeenCalledTimes(1);
     expect(mocks.count).toHaveBeenCalledWith({
-      where: { esInvitado: false, OR: [
+      where: { esInvitado: false, role: { in: ["USER", "ADMIN", "EMPLEADO"] }, OR: [
         { email: { contains: "ana" } },
         { name: { contains: "ana" } },
         { telefono: { contains: "ana" } },
       ] },
     });
+  });
+
+  it("excluye cuentas retiradas al listar y contar todos los usuarios", async () => {
+    mocks.findMany.mockResolvedValue([{ role: "CUENTA_RETIRADA", _count: { turno: 0 } }]);
+    mocks.groupBy.mockResolvedValue([{ role: "CUENTA_RETIRADA", _count: { _all: 1 } }]);
+
+    expect((await listarUsuarios()).data).toMatchObject({ registros: [], contadores: { todos: 0 } });
+    const where = { esInvitado: false, role: { in: ["USER", "ADMIN", "EMPLEADO"] } };
+    expect(mocks.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
+    expect(mocks.groupBy).toHaveBeenCalledWith(expect.objectContaining({ where }));
   });
 
   it("ajusta una página fuera de rango sin consultar una página vacía", async () => {

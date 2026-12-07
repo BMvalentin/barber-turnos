@@ -3,6 +3,7 @@ import { generateVAPIDKeys, WebPushError } from "web-push";
 
 const mocks = vi.hoisted(() => ({ findMany: vi.fn(), deleteMany: vi.fn(), enviar: vi.fn() }));
 
+vi.mock("@/lib/notificaciones/politica-turnos", () => ({ permiteAvisoTurno: async () => true }));
 vi.mock("@/lib/prisma", () => ({
   prisma: { suscripcion_push: { findMany: mocks.findMany, deleteMany: mocks.deleteMany } },
 }));
