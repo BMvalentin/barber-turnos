@@ -6,6 +6,7 @@ import {
   CircleUserRound,
   Scissors,
   Landmark,
+  ChartNoAxesCombined,
   Calendar,
   Settings,
   Building2,
@@ -36,6 +37,8 @@ export type EntradaNavegacion = ItemNavegacion | GrupoDesplegable;
 export interface GrupoNavegacion {
   titulo: string;
   tituloPorRol?: Partial<Record<RolPanel, string>>;
+  desplegable?: boolean;
+  icono?: LucideIcon;
   items: EntradaNavegacion[];
 }
 
@@ -88,6 +91,18 @@ export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
     ],
   },
   {
+    titulo: "Finanzas",
+    desplegable: true,
+    icono: Landmark,
+    items: [
+      { titulo: "Caja", href: "/admin/movimientos", icono: Landmark, roles: ["ADMIN"] },
+      { titulo: "Métricas", href: "/admin/metricas", icono: ChartNoAxesCombined, roles: ["ADMIN"] },
+      { titulo: "Integraciones financieras", href: "/admin/config/integraciones-financieras", icono: Settings, roles: ["ADMIN"] },
+      { titulo: "Liquidaciones", href: "/admin/liquidaciones", icono: Landmark, roles: ["ADMIN"] },
+      { titulo: "Mis liquidaciones y pagos", href: "/admin/mis-liquidaciones", icono: Landmark, roles: ["EMPLEADO"] },
+    ],
+  },
+  {
     titulo: "Negocio",
     items: [
       {
@@ -102,6 +117,7 @@ export const GRUPOS_NAVEGACION: GrupoNavegacion[] = [
             roles: ["ADMIN"],
           },
           { titulo: "Configuración de pagos", href: "/admin/config/medios-pago", icono: Landmark, roles: ["ADMIN"] },
+          { titulo: "Avisos de turnos", href: "/admin/config/notificaciones", icono: Settings, roles: ["ADMIN"] },
           { titulo: "Apariencia", href: "/admin/config/apariencia", icono: Palette, roles: ["ADMIN"] },
           { titulo: "Imágenes", href: "/admin/config/imagenes", icono: ImageIcon, roles: ["ADMIN"] },
           {

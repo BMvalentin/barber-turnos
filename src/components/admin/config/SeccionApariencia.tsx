@@ -4,6 +4,8 @@ import CampoColor from "@/components/admin/config/CampoColor";
 import SelectorPlantillasColores from "@/components/admin/config/SelectorPlantillasColores";
 import VistaPreviaPersonalizada from "@/components/admin/config/VistaPreviaPersonalizada";
 import type { AplicarPlantilla, ManejarCambio } from "@/components/admin/config/tipos";
+import SeccionDecoracionesTemporales from "@/components/admin/config/SeccionDecoracionesTemporales";
+import type { DecoracionesTemporales, ConfiguracionDecoracionTemporal } from "@/lib/decoraciones-temporales/esquema";
 
 interface SeccionAparienciaProps {
   colorPrimario: string;
@@ -12,6 +14,8 @@ interface SeccionAparienciaProps {
   nombreNegocio: string;
   aplicarPlantilla: AplicarPlantilla;
   manejarCambio: ManejarCambio;
+  decoracionesTemporales: DecoracionesTemporales;
+  manejarCambioDecoracion: (identificador: string, configuracion: ConfiguracionDecoracionTemporal) => void;
 }
 
 export default function SeccionApariencia({
@@ -21,6 +25,8 @@ export default function SeccionApariencia({
   nombreNegocio,
   aplicarPlantilla,
   manejarCambio,
+  decoracionesTemporales,
+  manejarCambioDecoracion,
 }: SeccionAparienciaProps) {
   return (
     <div>
@@ -89,6 +95,11 @@ export default function SeccionApariencia({
           </div>
         </div>
       </div>
+
+      <SeccionDecoracionesTemporales
+        decoraciones={decoracionesTemporales}
+        alCambiar={manejarCambioDecoracion}
+      />
     </div>
   );
 }

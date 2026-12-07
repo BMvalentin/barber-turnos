@@ -9,6 +9,7 @@ const ICONO_POR_DEFECTO = "/images/logopng.png";
 export async function generateMetadata(): Promise<Metadata> {
   const config = await obtenerConfigCacheada();
 
+
   const title = config?.metaTitle || config?.name || TITULO_POR_DEFECTO;
   const description =
     config?.metaDescription || config?.description || DESCRIPCION_POR_DEFECTO;

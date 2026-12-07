@@ -1,3 +1,4 @@
+import { registrarCambioCobroManual } from "@/lib/finanzas/eventos-turno";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "../../generated/prisma/client";
 import { INCLUDE_TURNO_CON_DETALLE } from "@/lib/turno-con-detalle";
@@ -17,6 +18,7 @@ export type ResultadoCrearTurno =
   | { ok: false; error: string };
 
 export interface ParametrosCrearTurno {
+  desdePanel: boolean;
   servicioId: string;
   userId: string | null;
   clienteNuevo?: {
@@ -131,6 +133,7 @@ export async function crearTurnoEnTransaccion(
 
           const turno = await tx.turno.create({
             data: {
+              elegibleComision: true,
               servicioId: p.servicioId,
               userId,
               ...(datosClienteTurno ?? {}),
@@ -148,6 +151,7 @@ export async function crearTurnoEnTransaccion(
             },
           });
 
+          if (p.desdePanel) await registrarCambioCobroManual(tx, null, turno, p.idUsuarioActual);
           return { turno, reserva };
         });
       },

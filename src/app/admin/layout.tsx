@@ -36,7 +36,7 @@ export default async function AdminLayout({
   }
 
   const temaGuardado = almacen.get("mayoraz-admin-tema")?.value;
-  const pendientes = contexto.barberoId
+  const pendientes = contexto.rol === "ADMIN" && contexto.barberoId
     ? await obtenerPendientesPerfilBarbero(contexto.barberoId, session.user.id)
     : [];
 

@@ -1,3 +1,4 @@
+import { permiteAvisoTurno } from "@/lib/notificaciones/politica-turnos";
 import { createElement } from "react";
 import { render } from "@react-email/render";
 import { EmailTurno } from "@/emails/EmailTurno";
@@ -33,6 +34,7 @@ export async function sendTurnoEmail(
   datos: DatosEmailTurno,
   destinatario: "cliente" | "barbero" | "administrador" = "cliente",
 ) {
+  if (!(await permiteAvisoTurno("correo", datos.estado, destinatario))) return { success: true };
   return enviarCorreo(to, async ({ barberiaNombre, moneda, colores }) => ({
     asunto: `${(destinatario === "barbero"
       ? ASUNTOS_BARBERO

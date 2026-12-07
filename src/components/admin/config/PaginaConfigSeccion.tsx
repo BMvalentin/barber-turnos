@@ -4,6 +4,7 @@ import GeneralConfigForm from "@/components/admin/config/GeneralConfigForm";
 import { MODULOS_CONFIG, type IdModuloConfig } from "@/components/admin/config/modulos-config";
 import { requerirAdmin } from "@/lib/seguridad/requerir-admin";
 import { redirect } from "next/navigation";
+import { leerDecoracionesTemporales } from "@/lib/decoraciones-temporales/esquema";
 
 interface PaginaConfigSeccionProps {
   seccion: IdModuloConfig;
@@ -14,6 +15,9 @@ export default async function PaginaConfigSeccion({ seccion }: PaginaConfigSecci
 
   const config = await obtenerConfigCacheada();
   const modulo = MODULOS_CONFIG.find((modulo) => modulo.id === seccion);
+  const datosIniciales = config
+    ? { ...config, decoracionesTemporales: leerDecoracionesTemporales(config.decoracionesTemporales) }
+    : null;
 
   return (
     <div className="admin-pagina max-w-5xl">
@@ -23,7 +27,7 @@ export default async function PaginaConfigSeccion({ seccion }: PaginaConfigSecci
           <p>{modulo?.descripcion}</p>
         </div>
       </header>
-      <GeneralConfigForm initialData={config} seccionInicial={seccion} />
+      <GeneralConfigForm initialData={datosIniciales} seccionInicial={seccion} />
     </div>
   );
 }

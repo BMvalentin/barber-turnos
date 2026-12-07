@@ -12,6 +12,8 @@ import { crearVariablesTema } from "@/lib/contraste/crear-variables-tema";
 import { requerirSesion } from "@/lib/seguridad/requerir-sesion";
 import { leerIntencionConsentimiento } from "@/lib/legal/intencion-cookies";
 import { obtenerAmbitoBaseDatos } from "@/lib/conexion-base-datos";
+import { ProveedorDecoracionesTemporales } from "@/contextos/ContextoDecoracionesTemporales";
+import { obtenerDecoracionesProgramadas } from "@/lib/decoraciones-temporales/obtener-decoraciones-activas";
 
 const outfit = Outfit({
   variable: "--font-outfit",
@@ -38,6 +40,8 @@ export default async function RootLayout({
     secundario: config?.secondaryColor,
     fondo: config?.bgColor,
   });
+  const ahoraInicial = Date.now();
+  const decoracionesProgramadas = obtenerDecoracionesProgramadas(config?.decoracionesTemporales, new Date(ahoraInicial));
 
   return (
     <html
@@ -64,46 +68,48 @@ export default async function RootLayout({
             }
           } catch {}`}
         </Script>
-        <LayoutComponent
-          key={ambitoBaseDatos}
-          session={session}
-          config={{ name: config?.name, logo: config?.logo }}
-        >
-          <AppGate
-            barberiaNombre={config?.name}
-            logoUrl={config?.logo}
-            descripcion={config?.description}
-            localidad={config?.city}
-            instagram={config?.instagram}
-            whatsapp={config?.whatsapp}
-            telefono={config?.phone}
-            email={config?.email}
-            direccion={config?.address}
-            ciudad={config?.city}
+        <ProveedorDecoracionesTemporales decoraciones={decoracionesProgramadas} ahoraInicial={ahoraInicial}>
+          <LayoutComponent
+            key={ambitoBaseDatos}
+            session={session}
+            config={{ name: config?.name, logo: config?.logo }}
           >
-            <ProveedorConsentimientoLegal aceptadoInicial={Boolean(consentimiento)}>
-              <ConsentimientoInicial />
-              {children}
-              <ModalInstalarApp />
-              <Toaster
-                position="bottom-right"
-                richColors
-                closeButton
-                theme="dark"
-                toastOptions={{ duration: 4000 }}
-                style={
-                  {
-                    "--normal-bg": "var(--page-bg)",
-                    "--normal-border":
-                      "color-mix(in srgb, var(--page-bg-foreground) 15%, transparent)",
-                    "--normal-text": "var(--page-bg-foreground)",
-                    "--width": "22rem",
-                  } as React.CSSProperties
-                }
-              />
-            </ProveedorConsentimientoLegal>
-          </AppGate>
-        </LayoutComponent>
+            <AppGate
+              barberiaNombre={config?.name}
+              logoUrl={config?.logo}
+              descripcion={config?.description}
+              localidad={config?.city}
+              instagram={config?.instagram}
+              whatsapp={config?.whatsapp}
+              telefono={config?.phone}
+              email={config?.email}
+              direccion={config?.address}
+              ciudad={config?.city}
+            >
+              <ProveedorConsentimientoLegal aceptadoInicial={Boolean(consentimiento)}>
+                <ConsentimientoInicial />
+                {children}
+                <ModalInstalarApp />
+                <Toaster
+                  position="bottom-right"
+                  richColors
+                  closeButton
+                  theme="dark"
+                  toastOptions={{ duration: 4000 }}
+                  style={
+                    {
+                      "--normal-bg": "var(--page-bg)",
+                      "--normal-border":
+                        "color-mix(in srgb, var(--page-bg-foreground) 15%, transparent)",
+                      "--normal-text": "var(--page-bg-foreground)",
+                      "--width": "22rem",
+                    } as React.CSSProperties
+                  }
+                />
+              </ProveedorConsentimientoLegal>
+            </AppGate>
+          </LayoutComponent>
+        </ProveedorDecoracionesTemporales>
       </body>
     </html>
   );

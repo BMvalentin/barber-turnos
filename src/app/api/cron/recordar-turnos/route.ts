@@ -1,3 +1,4 @@
+import { permiteAvisoTurno } from "@/lib/notificaciones/politica-turnos";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { obtenerConfiguracionPush } from "@/lib/notificaciones/configuracion-push";
@@ -22,6 +23,7 @@ export async function GET(req: Request) {
   }
 
   try {
+    if (!(await permiteAvisoTurno("push", "RECORDATORIO", "cliente"))) return NextResponse.json({ ok: true, habilitado: false });
     const configuracion = obtenerConfiguracionPush();
     if (!configuracion) {
       return NextResponse.json({ ok: true, habilitado: false });

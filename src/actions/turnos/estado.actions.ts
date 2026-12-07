@@ -1,5 +1,6 @@
 "use server";
 
+import { registrarCambioCobroManual } from "@/lib/finanzas/eventos-turno";
 import { after } from "next/server";
 import { enviarEmailTurnoBarberoSeguro } from "@/lib/email/enviar-email-turno-barbero-seguro";
 import { enviarEmailTurnoSeguro } from "@/lib/email/enviar-email-turno-seguro";
@@ -105,6 +106,7 @@ export async function actualizarTurno(
       horario,
       estado,
       estadoPago,
+      estadoPagoPrevio: turnoActual.estadoPago,
       idUsuarioActual: sesion.user.id,
     });
     if (!resultado.ok) {
@@ -172,18 +174,21 @@ export async function actualizarEstadoPagoTurno(
       return { success: false, error: "Un pago señado no puede volver a pendiente" };
     }
 
-    const resultado = await prisma.turno.updateMany({
-      where: {
-        id,
-        estadoPago: estadoAnterior,
-        estado: { not: ESTADOS_TURNO[3] },
-        NOT: { estadoPago: ESTADOS_PAGO[2] },
-      },
-      data: { estadoPago },
-    });
-    const turno = await prisma.turno.findUnique({
-      where: { id },
-      select: { estado: true, estadoPago: true, barberoId: true, horarioReservado: true, userId: true },
+    const { resultado, turno } = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM \`turno\` WHERE id = ${id} FOR UPDATE`;
+      const anterior = await tx.turno.findUnique({ where: { id } });
+      const resultado = await tx.turno.updateMany({
+        where: {
+          id,
+          estadoPago: estadoAnterior,
+          estado: { not: ESTADOS_TURNO[3] },
+          NOT: { estadoPago: ESTADOS_PAGO[2] },
+        },
+        data: { estadoPago },
+      });
+      const turno = await tx.turno.findUnique({ where: { id } });
+      if (resultado.count && anterior && turno) await registrarCambioCobroManual(tx, anterior, turno, sesion.user.id);
+      return { resultado, turno };
     });
     if (!turno) return { success: false, error: "Turno no encontrado" };
     if (resultado.count === 0) {

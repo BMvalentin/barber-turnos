@@ -65,7 +65,7 @@ export const registerAction = async (prevState: ActionState, formData: FormData)
     for (const k of [clave, claveIp]) limitadorDeIntentos.limpiarIntentos(k);
     return { success: true, email, aviso };
   } catch (error) {
-    console.error("Error en el registro de usuario:", error);
+    console.error("Error en el registro de usuario:", error instanceof Error ? error.name : "desconocido");
     return { error: "No se pudo completar el registro. Intentá de nuevo." };
   }
 };

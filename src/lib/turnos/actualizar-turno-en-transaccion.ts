@@ -1,3 +1,4 @@
+import { congelarComision, registrarCambioCobroManual } from "@/lib/finanzas/eventos-turno";
 import { prisma } from "@/lib/prisma";
 import { interpretarErrorTurno } from "@/lib/interpretar-error-turno";
 import { INCLUDE_TURNO_CON_DETALLE } from "@/lib/turno-con-detalle";
@@ -13,6 +14,7 @@ type ParametrosActualizarTurno = {
   horario: Date;
   estado: turno_estado;
   estadoPago: estado_pago;
+  estadoPagoPrevio: estado_pago;
   idUsuarioActual: string;
 };
 
@@ -52,6 +54,7 @@ export async function actualizarTurnoEnTransaccion(
 
     const resultado = await prisma.$transaction(async (tx) => {
       const actualizar = async (): Promise<{ turno: TurnoActualizado; turnoAnterior: TurnoActualizado }> => {
+        await tx.$queryRaw`SELECT id FROM turno WHERE id = ${parametros.id} FOR UPDATE`;
         const turnoAnterior = await tx.turno.findUnique({
           where: { id: parametros.id },
           include: INCLUDE_TURNO_CON_DETALLE,
@@ -59,6 +62,10 @@ export async function actualizarTurnoEnTransaccion(
         if (!turnoAnterior) throw new Error("TURNO_INEXISTENTE");
         if (turnoAnterior.estado === ESTADOS_TURNO[2]) {
           throw new Error("TURNO_COMPLETADO_NO_EDITABLE");
+        }
+
+        if (parametros.estadoPagoPrevio !== turnoAnterior.estadoPago) {
+          throw new Error("PAGO_MODIFICADO");
         }
 
         const debeValidarReserva = esEstadoActivo(parametros.estado);
@@ -115,6 +122,12 @@ export async function actualizarTurnoEnTransaccion(
         }
         if (!turno) throw new Error("TURNO_INEXISTENTE");
 
+        await registrarCambioCobroManual(tx, turnoAnterior, turno, parametros.idUsuarioActual);
+        if (turno.elegibleComision && turno.estado === "COMPLETADO") {
+          const barbero = await tx.barbero.findUniqueOrThrow({ where: { id: turno.barberoId }, select: { porcentajeGanancia: true } });
+          const congelado = await congelarComision(tx, turno, barbero.porcentajeGanancia);
+          turno = { ...turno, ...congelado };
+        }
         return { turno, turnoAnterior };
       };
 
@@ -146,6 +159,9 @@ export async function actualizarTurnoEnTransaccion(
   } catch (error) {
     if (error instanceof Error && error.message === "TURNO_COMPLETADO_NO_EDITABLE") {
       return { ok: false, error: "No se pueden editar turnos completados" };
+    }
+    if (error instanceof Error && error.message === "PAGO_MODIFICADO") {
+      return { ok: false, error: "El estado del pago cambió. Actualizá el turno e intentá de nuevo." };
     }
     const mensaje = interpretarErrorTurno(error);
     if (mensaje) return { ok: false, error: mensaje };

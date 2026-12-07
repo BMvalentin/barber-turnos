@@ -13,7 +13,7 @@ vi.mock("@/lib/notificaciones/configuracion-push", () => ({
   obtenerConfiguracionPush: () => ({ publicKey: "clave-publica-de-prueba" }),
 }));
 vi.mock("@/lib/prisma", () => ({
-  prisma: { suscripcion_push: { findUnique: mocks.findUnique, upsert: mocks.upsert, deleteMany: mocks.deleteMany } },
+  prisma: { $transaction: (fn: (tx: unknown) => unknown) => fn({ suscripcion_push: { upsert: mocks.upsert } }), suscripcion_push: { findUnique: mocks.findUnique, upsert: mocks.upsert, deleteMany: mocks.deleteMany } },
 }));
 
 import { consultarSuscripcionPush, eliminarSuscripcionPush, guardarSuscripcionPush } from "./suscripcion.actions";

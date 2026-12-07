@@ -9,6 +9,7 @@ export interface FooterProps {
   email?: string | null;
   direccion?: string | null;
   ciudad?: string | null;
+  saludoNavideno?: boolean;
 }
 
 export type MarcaFooterProps = Pick<FooterProps, "barberiaNombre" | "logoUrl" | "descripcion">;

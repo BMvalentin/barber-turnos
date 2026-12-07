@@ -6,6 +6,7 @@ import { requerirPanel } from "@/lib/seguridad/requerir-admin";
 import { requerirSesion } from "@/lib/seguridad/requerir-sesion";
 import type { ActionState } from "@/types/action-state";
 import type { DatosCatalogoTurno } from "@/types/turno";
+import { ROLES_COMERCIALES } from "@/types/usuario";
 
 export async function obtenerDatosModalTurno(vistaAdministrativa: boolean): Promise<ActionState<DatosCatalogoTurno>> {
   try {
@@ -15,16 +16,18 @@ export async function obtenerDatosModalTurno(vistaAdministrativa: boolean): Prom
 
     if (!vistaAdministrativa) {
       if (!(await requerirSesion())) return { success: false, error: "Iniciá sesión para reservar un turno." };
+
       const catalogo = await obtenerDatosReserva({ soloPerfilesCompletos: true });
       return { success: true, data: { ...catalogo, usuarios: [] } };
     }
 
     const contexto = await requerirPanel();
     if (!contexto) return { success: false, error: "Tu sesión no tiene acceso al formulario de turnos." };
+
     const [catalogo, clientes] = await Promise.all([
       obtenerDatosReserva(),
       prisma.user.findMany({
-        where: { OR: [{ esInvitado: false }, { turno: { some: {} } }] },
+        where: { role: { in: [...ROLES_COMERCIALES] }, OR: [{ esInvitado: false }, { turno: { some: {} } }] },
         select: { id: true, name: true, email: true, esInvitado: true, emailContacto: true },
         orderBy: { name: "asc" },
       }),

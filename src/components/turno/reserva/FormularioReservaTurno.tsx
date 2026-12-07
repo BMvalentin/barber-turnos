@@ -43,6 +43,7 @@ export default function FormularioReservaTurno({
   const servicioAsignado = serviciosFiltrados.find((opcion) => opcion.id === selectedServicioId);
   const barberoIds = useMemo(() => barberos.map((opcion) => opcion.id), [barberos]);
   const disponibilidad = useDisponibilidadHorarios({
+    manual: vistaAdministrativa,
     duracion: servicioAsignado?.duracion,
     barberoId: selectedBarberoId,
     barberos: barberoIds,

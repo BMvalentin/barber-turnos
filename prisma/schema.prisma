@@ -29,6 +29,9 @@ model account {
 }
 
 model barbero {
+  condicionesPago condiciones_pago_empleado?
+  liquidaciones liquidacion_empleado[]
+  pagosEmpleado pago_empleado[]
   id          String                   @id @default(cuid())
   srcImage    String?
   nombre      String
@@ -76,6 +79,8 @@ model servicio_imagen {
 }
 
 model turno {
+  elegibleComision Boolean @default(false)
+  porcentajeAlCompletar Decimal? @db.Decimal(5, 2)
   id               String       @id @default(cuid())
   userId           String
   clienteNombre    String?
@@ -122,6 +127,7 @@ model user {
   image         String?
   password      String?
   role          user_role             @default(USER)
+  versionAccesoPlataforma String?     @db.Char(36)
   createdAt     DateTime              @default(now())
   updatedAt     DateTime              @updatedAt
   telefono      String?
@@ -312,12 +318,269 @@ model PageConfig {
   transferenciaActiva  Boolean  @default(true)
   mostrarAvisoSeniaPendiente Boolean @default(true)
   backgroundImage    String?  @db.Text
+  decoracionesTemporales Json?
 }
 
 enum user_role {
   USER
   ADMIN
   EMPLEADO
+  // Valor histórico del ENUM de TiDB. Las cuentas migradas usan CUENTA_RETIRADA.
+  PLATAFORMA_HISTORICA @map("DESARROLLADOR")
+  CUENTA_RETIRADA
+}
+
+model auditoria_acceso_plataforma {
+  id        String   @id @default(cuid())
+  usuarioId String
+  operador  String
+  accion    accion_acceso_plataforma
+  fecha     DateTime @default(now())
+
+  @@index([usuarioId, fecha])
+}
+
+enum accion_acceso_plataforma {
+  ALTA
+  REACTIVACION
+  REVOCACION
+}
+
+model configuracion_modulos {
+  id           Int      @id @default(1)
+  estados      Json
+  revision     Int      @default(1)
+  modificadaEn DateTime @default(now()) @updatedAt
+  actorId      String?
+}
+
+model auditoria_configuracion_modulos {
+  revision Int      @id
+  actorId  String
+  fecha    DateTime @default(now())
+  motivo   String   @db.VarChar(500)
+  cambios  Json
+}
+
+model ajustes_notificaciones_turnos {
+  id           Int      @id @default(1)
+  desactivadas Json
+  actorId      String
+  modificadaEn DateTime @updatedAt
+}
+
+enum tipo_movimiento {
+  INGRESO
+  EGRESO
+}
+
+enum origen_movimiento {
+  MANUAL
+  TURNO
+  LIQUIDACION
+}
+
+model categoria_movimiento {
+  id          String           @id @default(cuid())
+  nombre      String           @db.VarChar(100)
+  tipo        tipo_movimiento
+  activa      Boolean          @default(true)
+  movimientos movimiento[]
+
+  @@unique([tipo, nombre])
+}
+
+model medio_financiero {
+  id          String       @id @default(cuid())
+  nombre      String       @unique @db.VarChar(100)
+  activo      Boolean      @default(true)
+  esEfectivo  Boolean      @default(false)
+  movimientos movimiento[]
+  pagosEmpleado pago_empleado[]
+}
+
+model caja {
+  id            String      @id
+  abierta       Boolean?    @unique
+  saldoInicial  BigInt
+  abiertaEn     DateTime    @default(now())
+  abiertaPor    String
+  cerradaEn     DateTime?
+  cerradaPor    String?
+  saldosCierre  Json?
+  movimientos   movimiento[]
+
+  @@index([cerradaEn, id])
+}
+
+model movimiento {
+  id             String               @id @default(cuid())
+  clave          String               @unique @db.VarChar(191)
+  tipo           tipo_movimiento
+  centavos       BigInt
+  moneda         String               @db.Char(3)
+  categoriaId    String
+  medioId        String
+  fecha          DateTime
+  descripcion    String               @db.VarChar(200)
+  observaciones  String?              @db.VarChar(500)
+  actorId        String
+  origen         origen_movimiento
+  referencia     String?              @db.VarChar(191)
+  creadoEn       DateTime             @default(now())
+  anuladoEn      DateTime?
+  anuladoPor     String?
+  motivoAnulacion String?              @db.VarChar(500)
+  cajaId         String?
+  enEfectivo     Boolean?
+  categoria      categoria_movimiento @relation(fields: [categoriaId], references: [id], onDelete: Restrict)
+  medio          medio_financiero     @relation(fields: [medioId], references: [id], onDelete: Restrict)
+  caja           caja?                @relation(fields: [cajaId], references: [id], onDelete: Restrict)
+
+  @@index([fecha, id])
+  @@index([anuladoEn, fecha])
+  @@index([categoriaId, fecha])
+  @@index([medioId, fecha])
+  @@index([actorId, fecha])
+  @@index([origen, referencia])
+  @@index([cajaId, anuladoEn])
+}
+
+enum estado_liquidacion {
+  PENDIENTE
+  PARCIAL
+  PAGADA
+  ANULADA
+}
+
+enum modalidad_liquidacion {
+  MANUAL
+  FIJA
+  MIXTA
+}
+
+model condiciones_pago_empleado {
+  empleadoId String                 @id
+  modalidad  modalidad_liquidacion  @default(MANUAL)
+  fijo       BigInt                 @default(0)
+  variable   BigInt                 @default(0)
+  bono       BigInt                 @default(0)
+  actorId    String
+  actualizadaEn DateTime             @updatedAt
+  empleado   barbero                @relation(fields: [empleadoId], references: [id], onDelete: Restrict)
+}
+
+model liquidacion_empleado {
+  id             String         @id @default(cuid())
+  clave          String         @unique
+  empleadoId     String
+  desde          DateTime       @db.Date
+  hasta          DateTime       @db.Date
+  periodoVigente String?        @db.VarChar(21)
+  concepto       String         @db.VarChar(200)
+  modalidad      modalidad_liquidacion @default(MANUAL)
+  fijo           BigInt
+  variable       BigInt
+  bono           BigInt
+  comision       BigInt
+  porcentaje     Decimal        @db.Decimal(5, 2)
+  ajuste         BigInt
+  total          BigInt
+  aplicado       BigInt         @default(0)
+  pagado         BigInt         @default(0)
+  estado         estado_liquidacion @default(PENDIENTE)
+  actorId        String
+  emitidaEn      DateTime       @default(now())
+  anuladaEn      DateTime?
+  anuladaPor     String?
+  motivoAnulacion String?       @db.VarChar(500)
+  empleado       barbero        @relation(fields: [empleadoId], references: [id], onDelete: Restrict)
+  pagos          pago_empleado[] @relation("pago_liquidacion")
+  adelantos      pago_empleado[] @relation("adelanto_liquidacion")
+
+  @@unique([empleadoId, periodoVigente])
+  @@index([empleadoId, emitidaEn])
+  @@index([estado, emitidaEn])
+}
+
+model pago_empleado {
+  id            String    @id @default(cuid())
+  clave         String    @unique
+  empleadoId    String
+  liquidacionId String?
+  aplicadoAId   String?
+  medioId       String
+  importe       BigInt
+  fecha         DateTime
+  observaciones String?   @db.VarChar(500)
+  actorId       String
+  creadoEn      DateTime  @default(now())
+  aplicadoEn    DateTime?
+  aplicadoPor   String?
+  anuladoEn     DateTime?
+  anuladoPor    String?
+  motivoAnulacion String? @db.VarChar(500)
+  empleado      barbero   @relation(fields: [empleadoId], references: [id], onDelete: Restrict)
+  liquidacion   liquidacion_empleado? @relation("pago_liquidacion", fields: [liquidacionId], references: [id], onDelete: Restrict)
+  aplicadoA     liquidacion_empleado? @relation("adelanto_liquidacion", fields: [aplicadoAId], references: [id], onDelete: Restrict)
+  medio         medio_financiero @relation(fields: [medioId], references: [id], onDelete: Restrict)
+
+  @@index([empleadoId, fecha])
+  @@index([liquidacionId])
+  @@index([aplicadoAId])
+  @@index([medioId])
+}
+
+enum integracion_financiera {
+  COBROS_MOVIMIENTOS
+  PAGOS_MOVIMIENTOS
+  TURNOS_LIQUIDACIONES
+}
+
+model configuracion_integracion_financiera {
+  id         integracion_financiera @id
+  activa     Boolean @default(false)
+  actorId    String
+  modificadaEn DateTime @updatedAt
+}
+
+model evento_financiero {
+  id             String @id @db.VarChar(191)
+  integracion    integracion_financiera
+  referencia     String @db.VarChar(191)
+  tipo           tipo_movimiento
+  categoriaId    String
+  medioId        String
+  importe        BigInt
+  comisionProveedor BigInt?
+  fecha          DateTime @default(now())
+  descripcion    String @db.VarChar(200)
+  actorId        String
+  reversaDe      String? @db.VarChar(191)
+  movimientoId   String? @unique
+  incorporadoPor String?
+  anuladoEn      DateTime?
+
+  @@index([movimientoId, fecha])
+  @@index([referencia, integracion])
+  @@index([reversaDe])
+}
+
+model comision_turno {
+  id            String @id @db.VarChar(191)
+  turnoId       String
+  empleadoId    String
+  concepto      String @db.VarChar(200)
+  porcentaje    Decimal @db.Decimal(5, 2)
+  base          BigInt
+  importe       BigInt
+  fecha         DateTime @default(now())
+  liquidacionId String?
+  anuladaEn     DateTime?
+
+  @@index([empleadoId, liquidacionId, fecha])
+  @@index([turnoId])
+  @@index([liquidacionId])
 }
 
 enum turno_estado {

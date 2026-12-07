@@ -53,6 +53,9 @@ describe("datos del modal de turnos", () => {
       success: true,
       data: { ...catalogo, usuarios: [{ ...invitado, email: null }] },
     });
+    expect(mocks.clientes).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ role: { in: ["USER", "ADMIN", "EMPLEADO"] } }),
+    }));
   });
 
   it("limita el catálogo del empleado a su propia agenda", async () => {

@@ -5,43 +5,6 @@ import type { Session } from "next-auth";
 import type { RolPanel } from "@/types/usuario";
 import { cache } from "react";
 
-const DURACION_CACHE_ROL_MS = 60_000;
-
-type EntradaCacheRol = {
-  rol: RolPanel | "USER" | null;
-  barberoId: string | null;
-  expiraEn: number;
-};
-
-// Caché en módulo en lugar de unstable_cache: requerirAdmin se ejecuta dentro de
-// Server Actions (contexto principal de uso), donde unstable_cache no está disponible.
-const cacheRolPorUsuario = new Map<string, EntradaCacheRol>();
-
-/**
- * Consulta el rol REAL del usuario en BD, con caché corta (60s) por usuario.
- * Devuelve null si el usuario fue eliminado de la BD.
- */
-async function consultarUsuarioReal(userId: string): Promise<{ rol: EntradaCacheRol["rol"]; barberoId: string | null }> {
-  const ahora = Date.now();
-  const entrada = cacheRolPorUsuario.get(userId);
-  if (entrada && entrada.expiraEn > ahora) {
-    return { rol: entrada.rol, barberoId: entrada.barberoId };
-  }
-
-  const usuario = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { role: true, barbero: { select: { id: true } } },
-  });
-  const rol = usuario?.role ?? null;
-  const barberoId = usuario?.barbero?.id ?? null;
-  cacheRolPorUsuario.set(userId, { rol, barberoId, expiraEn: ahora + DURACION_CACHE_ROL_MS });
-  return { rol, barberoId };
-}
-
-export function invalidarCacheRol(userId: string): void {
-  cacheRolPorUsuario.delete(userId);
-}
-
 export type ContextoPanel = {
   session: Session;
   rol: RolPanel;
@@ -57,10 +20,13 @@ export const requerirPanel = cache(async (): Promise<ContextoPanel | null> => {
   const session = await requerirSesion();
   if (!session) return null;
 
-  const usuario = await consultarUsuarioReal(session.user.id);
-  if (usuario.rol !== "ADMIN" && usuario.rol !== "EMPLEADO") return null;
+  const usuario = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { role: true, barbero: { select: { id: true } } },
+  });
+  if (usuario?.role !== "ADMIN" && usuario?.role !== "EMPLEADO") return null;
 
-  let barberoId = usuario.barberoId;
+  let barberoId = usuario.barbero?.id ?? null;
   if (!barberoId) {
     try {
       const perfil = await prisma.$transaction(async (tx) => {
@@ -70,10 +36,9 @@ export const requerirPanel = cache(async (): Promise<ContextoPanel | null> => {
           where: { id: session.user.id },
           select: { id: true, role: true, email: true },
         });
-        if (!cuenta || cuenta.role !== usuario.rol) return null;
+        if (!cuenta || cuenta.role !== usuario.role) return null;
         return asegurarPerfilBarbero(tx, cuenta);
       });
-      invalidarCacheRol(session.user.id);
       if (!perfil) return null;
       barberoId = perfil.id;
     } catch {
@@ -85,9 +50,9 @@ export const requerirPanel = cache(async (): Promise<ContextoPanel | null> => {
   return {
     session: {
       ...session,
-      user: { ...session.user, role: usuario.rol },
+      user: { ...session.user, role: usuario.role },
     },
-    rol: usuario.rol,
+    rol: usuario.role,
     barberoId,
   };
 });

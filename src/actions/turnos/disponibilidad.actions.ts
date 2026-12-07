@@ -1,5 +1,6 @@
 "use server";
 
+import { requerirSesion } from "@/lib/seguridad/requerir-sesion";
 import { z } from "zod";
 import { obtenerCapacidadMensualCacheada } from "@/lib/disponibilidad-mensual-cacheada";
 import { requerirAdmin } from "@/lib/seguridad/requerir-admin";
@@ -28,6 +29,8 @@ export async function obtenerCapacidadMensual(
     if (consulta.turnoIdAExcluir && !(await requerirAdmin())) {
       return { success: false, error: "No autorizado" };
     }
+    if (!consulta.turnoIdAExcluir && !(await requerirSesion())) return { success: false, error: "No autorizado" };
+
     const capacidad = await obtenerCapacidadMensualCacheada(
       consulta.mes, consulta.barberoId, consulta.turnoIdAExcluir,
     );

@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requerirAdmin } from "@/lib/seguridad/requerir-admin";
 import { revalidarBarberos } from "@/lib/revalidar/revalidar-barberos";
 import type { ActionState } from "@/types/action-state";
+import { esRolComercial, ROLES_COMERCIALES } from "@/types/usuario";
 
 /* Los campos opcionales vacíos se guardan como null para no persistir cadenas vacías. */
 const textoOpcional = (esquema: z.ZodString) =>
@@ -58,9 +59,11 @@ export async function editarDatosUsuario(
 
     const usuario = await prisma.user.findUnique({
       where: { id: parsed.data.userId },
-      select: { id: true, esInvitado: true },
+      select: { id: true, esInvitado: true, role: true },
     });
-    if (!usuario || usuario.esInvitado) return { success: false, error: "Usuario no encontrado" };
+    if (!usuario || usuario.esInvitado || !esRolComercial(usuario.role)) {
+      return { success: false, error: "Usuario no encontrado" };
+    }
 
     const correoEnUso = await prisma.user.findFirst({
       where: { email, id: { not: usuario.id } },
@@ -72,7 +75,7 @@ export async function editarDatosUsuario(
 
     await prisma.$transaction(async (tx) => {
       await tx.user.update({
-        where: { id: usuario.id },
+        where: { id: usuario.id, role: { in: [...ROLES_COMERCIALES] } },
         data: { name, email, telefono },
       });
       await tx.barbero.updateMany({

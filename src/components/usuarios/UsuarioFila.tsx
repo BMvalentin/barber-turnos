@@ -9,10 +9,10 @@ import { solicitarRestablecimiento } from "@/actions/usuarios/restablecer-passwo
 import { eliminarUsuario } from "@/actions/usuarios/eliminar.actions";
 import { ConfirmDialog } from "@/components/ui/confirm-modal";
 import SelectorDesplegable from "@/components/ui/SelectorDesplegable";
-import { ETIQUETAS_ROL, ROLES_USUARIO, type RolUsuario } from "@/types/usuario";
+import { ETIQUETAS_ROL, ROLES_COMERCIALES, type RolComercial } from "@/types/usuario";
 import EditarUsuarioModal from "./EditarUsuarioModal";
 
-const OPCIONES_ROL = ROLES_USUARIO.map((rol) => ({
+const OPCIONES_ROL = ROLES_COMERCIALES.map((rol) => ({
   valor: rol,
   etiqueta: ETIQUETAS_ROL[rol],
 }));
@@ -26,7 +26,7 @@ type Props = {
 export default function UsuarioFila({ usuario, esActual, onCambio }: Props) {
   const [expandido, setExpandido] = useState(false);
   const idDetalles = useId();
-  const [rol, setRol] = useState<RolUsuario>(usuario.role);
+  const [rol, setRol] = useState<RolComercial>(usuario.role);
   useEffect(() => setRol(usuario.role), [usuario.role]);
   const [pendiente, iniciarTransicion] = useTransition();
   const [restableciendo, iniciarRestablecimiento] = useTransition();

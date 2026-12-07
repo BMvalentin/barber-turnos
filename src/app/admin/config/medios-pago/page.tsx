@@ -6,6 +6,7 @@ import MercadoPagoConnectionPanel from "@/components/admin/MercadoPagoConnection
 import GeneralConfigForm from "@/components/admin/config/GeneralConfigForm";
 import { requerirAdmin } from "@/lib/seguridad/requerir-admin";
 import { redirect } from "next/navigation";
+import { leerDecoracionesTemporales } from "@/lib/decoraciones-temporales/esquema";
 
 type PestañaMediosPago = "ajustes" | "transferencia" | "mercado-pago";
 
@@ -36,12 +37,16 @@ function obtenerPestañaActiva(valor: string | string[] | undefined): PestañaMe
 export default async function MediosPagoConfigPage({ searchParams }: MediosPagoConfigPageProps) {
   if (!(await requerirAdmin())) redirect("/admin");
 
+
   const parametros = await searchParams;
   const pestañaActiva = obtenerPestañaActiva(parametros.tab);
   const [configuracion, estadoConexion] = await Promise.all([
     pestañaActiva !== "mercado-pago" ? obtenerConfigCacheada() : Promise.resolve(null),
     pestañaActiva === "mercado-pago" ? obtenerEstadoConexionMP() : Promise.resolve(null),
   ]);
+  const datosIniciales = configuracion
+    ? { ...configuracion, decoracionesTemporales: leerDecoracionesTemporales(configuracion.decoracionesTemporales) }
+    : null;
 
   return (
     <div className="admin-pagina max-w-5xl">
@@ -79,13 +84,13 @@ export default async function MediosPagoConfigPage({ searchParams }: MediosPagoC
           id="panel-ajustes"
           aria-labelledby="tab-ajustes"
         >
-          <GeneralConfigForm initialData={configuracion} seccionInicial="ajustes-pago" />
+          <GeneralConfigForm initialData={datosIniciales} seccionInicial="ajustes-pago" />
         </section>
       )}
 
       {pestañaActiva === "transferencia" && (
         <section id="panel-transferencia" aria-labelledby="tab-transferencia">
-          <GeneralConfigForm initialData={configuracion} seccionInicial="medios-pago" />
+          <GeneralConfigForm initialData={datosIniciales} seccionInicial="medios-pago" />
         </section>
       )}
 

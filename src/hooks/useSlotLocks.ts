@@ -14,6 +14,7 @@ interface UseSlotLocksOptions {
   userId: string;
   activo?: boolean;
   consultarDia?: boolean;
+  manual?: boolean;
 }
 
 interface SlotLockEntry {
@@ -34,6 +35,7 @@ export function useSlotLocks({
   sessionId,
   activo = true,
   consultarDia = true,
+  manual = false,
 }: UseSlotLocksOptions) {
   const [slotsBlockeados, setSlotsBlockeados] = useState<SlotLockEntry[]>([]);
   const seleccionRef = useRef<SeleccionBloqueo | null>(null);
@@ -68,7 +70,7 @@ export function useSlotLocks({
       }
 
       actualizacionSolicitada = false;
-      const consulta = listarLocksDelDia(id, dia).catch(() => null);
+      const consulta = listarLocksDelDia(id, dia, manual).catch(() => null);
       consultaEnCursoRef.current = consulta;
       const resultado = await consulta;
       consultaEnCursoRef.current = null;
@@ -105,7 +107,7 @@ export function useSlotLocks({
       clearTimeout(temporizador);
       document.removeEventListener("visibilitychange", programarConsulta);
     };
-  }, [activo, barberoId, consultarDia, fechaStr]);
+  }, [activo, barberoId, consultarDia, fechaStr, manual]);
 
   const refrescarLocks = useCallback(() => {
     refrescarLocksRef.current?.();
@@ -114,8 +116,8 @@ export function useSlotLocks({
   const unlockSlot = useCallback(() => {
     if (!seleccionRef.current) return;
     seleccionRef.current = null;
-    void eliminarLockSlot(sessionId).catch(() => {});
-  }, [sessionId]);
+    void eliminarLockSlot(sessionId, manual).catch(() => {});
+  }, [sessionId, manual]);
 
   useEffect(() => {
     if (!activo || !barberoId || !fechaStr) return;
@@ -125,7 +127,7 @@ export function useSlotLocks({
       if (seleccion?.estado !== "adquirido" || renovacionEnCursoRef.current) return;
       renovacionEnCursoRef.current = true;
       try {
-        const resultado = await renovarLockSlot(sessionId);
+        const resultado = await renovarLockSlot(sessionId, manual);
         if (resultado.renovado === false) seleccion.estado = "inactivo";
       } catch {
         // Se vuelve a intentar en el próximo intervalo si el lock sigue vigente.
@@ -138,7 +140,7 @@ export function useSlotLocks({
       clearInterval(renovacion);
       unlockSlot();
     };
-  }, [activo, barberoId, fechaStr, sessionId, unlockSlot]);
+  }, [activo, barberoId, fechaStr, sessionId, unlockSlot, manual]);
 
   const lockSlot = useCallback(
     (slot: string) => {
@@ -146,11 +148,11 @@ export function useSlotLocks({
       if (!barberoId || (previa?.slot === slot && previa.estado !== "inactivo")) return;
       const seleccion: SeleccionBloqueo = { slot, estado: "pendiente" };
       seleccionRef.current = seleccion;
-      void crearLockSlot(barberoId, slot, sessionId)
+      void crearLockSlot(barberoId, slot, sessionId, manual)
         .then((resultado) => { seleccion.estado = resultado.success ? "adquirido" : "inactivo"; })
         .catch(() => { seleccion.estado = "inactivo"; });
     },
-    [barberoId, sessionId]
+    [barberoId, sessionId, manual]
   );
 
   const isSlotBloqueado = useCallback(

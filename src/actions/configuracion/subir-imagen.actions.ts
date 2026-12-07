@@ -7,10 +7,15 @@ import { validarArchivoImagen } from "@/lib/validar-imagen";
 
 // Sube una imagen de branding (logo, favicon, fondo del home) a Cloudinary
 async function uploadConfigImageBase(
-  file: File
+  file: File,
+  campo: "logo" | "favicon" | "backgroundImage"
 ): Promise<{ success: boolean; url?: string; error?: string }> {
   if (!(file instanceof File) || file.size === 0) {
     return { success: false, error: "No se recibió ningún archivo." };
+  }
+
+  if (campo !== "logo" && campo !== "favicon" && campo !== "backgroundImage") {
+    return { success: false, error: "Campo de imagen inválido." };
   }
 
   const validacion = await validarArchivoImagen(file, {

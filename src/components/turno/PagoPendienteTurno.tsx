@@ -10,8 +10,10 @@ import type { DatosTransferencia } from "@/types/pago";
 import type { TurnoCreado, TurnoListado } from "@/types/turno";
 import type { ParcheTurnoCache } from "@/lib/admin/turnos-cache-local";
 
+type TurnoCobrable = Pick<TurnoListado, "id" | "precioCongelado" | "seniaCongelada" | "horarioReservado" | "estado" | "estadoPago" | "tipoPago" | "servicio" | "barbero">;
+
 type Props = {
-  turno: TurnoListado;
+  turno: TurnoCobrable;
   whatsappPhone: string;
   datosTransferencia: DatosTransferencia;
   mostrarAvisoSeniaPendiente?: boolean;
@@ -26,7 +28,7 @@ const ESTILO_TEMAS = {
   "--primary-tinta": "var(--page-primary-tinta)",
 } as CSSProperties;
 
-function puedeCompletarPago(turno: TurnoListado): boolean {
+function puedeCompletarPago(turno: TurnoCobrable): boolean {
   return turno.estado === ESTADOS_TURNO[0] &&
     new Date(turno.horarioReservado).getTime() > Date.now() &&
     (ESTADOS_PAGO_REINTENTABLES as readonly string[]).includes(turno.estadoPago);

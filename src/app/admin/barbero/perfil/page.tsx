@@ -14,7 +14,7 @@ export default async function PerfilBarberoPage() {
   const [servicios, diasLaborales, perfiles, pendientes] = await Promise.all([
     obtenerServiciosActivos(),
     obtenerDiasLaboralesActivos(),
-    obtenerBarberosConRelaciones(contexto.barberoId),
+    obtenerBarberosConRelaciones(contexto.barberoId, false),
     obtenerPendientesPerfilBarbero(contexto.barberoId, contexto.session.user.id),
   ]);
   const perfil = perfiles[0];
