@@ -71,6 +71,7 @@ describe("reserva personal", () => {
     const datos = formulario();
     datos.set("userId", "nuevo");
     datos.set("estadoPago", "PAGADO");
+    datos.set("medioCobroManual", "EFECTIVO");
 
     const resultado = await reservarTurnoPropio({}, datos);
 
@@ -81,6 +82,7 @@ describe("reserva personal", () => {
       desdePanel: false,
       clienteNuevo: undefined,
       estadoPago: "PENDIENTE",
+      medioCobroManual: undefined,
       confirmarSinSeña: true,
     }));
   });
@@ -109,6 +111,23 @@ describe("reserva personal", () => {
       desdePanel: true,
       confirmarSinSeña: false,
     }));
+  });
+
+  it("exige el medio de cobro al crear un turno ya pagado desde el panel", async () => {
+    const sesion = { user: { id: "cuenta", role: "ADMIN" } };
+    dependencias.requerirSesion.mockResolvedValue(sesion);
+    dependencias.requerirPanel.mockResolvedValue({ rol: "ADMIN" });
+    dependencias.requerirAdmin.mockResolvedValue(sesion);
+    const datos = formulario();
+    datos.set("userId", "cliente");
+    datos.set("estadoPago", "PAGADO");
+
+    await expect(createTurno({}, datos)).resolves.toMatchObject({ success: false, error: expect.stringContaining("Elegí") });
+    expect(dependencias.crearTurnoEnTransaccion).not.toHaveBeenCalled();
+
+    datos.set("medioCobroManual", "TRANSFERENCIA");
+    await expect(createTurno({}, datos)).resolves.toMatchObject({ success: true });
+    expect(dependencias.crearTurnoEnTransaccion).toHaveBeenCalledWith(expect.objectContaining({ estadoPago: "PAGADO", medioCobroManual: "TRANSFERENCIA" }));
   });
 });
 

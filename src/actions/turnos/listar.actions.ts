@@ -3,8 +3,9 @@
 import { prisma } from "@/lib/prisma";
 import { requerirSesion } from "@/lib/seguridad/requerir-sesion";
 import { requerirPanel } from "@/lib/seguridad/requerir-admin";
-import { ESTADOS_TURNO, SELECCION_USUARIO_BASICA } from "@/lib/constants";
+import { ESTADOS_PAGO_ACREDITADOS, ESTADOS_TURNO, SELECCION_USUARIO_BASICA } from "@/lib/constants";
 import { obtenerRangoDelDia } from "@/lib/utils/obtener-rango-del-dia";
+import { obtenerMediosDeCobro } from "@/lib/turnos/obtener-medios-de-cobro";
 import type { Prisma, turno_estado } from "../../../generated/prisma/client";
 import type { ActionState } from "@/types/action-state";
 import type { TurnoListado } from "@/types/turno";
@@ -132,6 +133,9 @@ export async function obtenerTurnosDelMes(mes: string): Promise<ActionState<Turn
       select: SELECT_TURNO_LISTADO,
       orderBy: [{ horarioReservado: "desc" }, { id: "desc" }],
     });
+    const mediosPorTurno = await obtenerMediosDeCobro(turnos
+      .filter(({ estadoPago }) => ESTADOS_PAGO_ACREDITADOS.some((estado) => estado === estadoPago))
+      .map(({ id }) => id));
 
     return {
       success: true,
@@ -139,6 +143,7 @@ export async function obtenerTurnosDelMes(mes: string): Promise<ActionState<Turn
         ...turno,
         precioCongelado: Number(turno.precioCongelado),
         seniaCongelada: Number(turno.seniaCongelada),
+        mediosCobro: mediosPorTurno.get(turno.id),
       })),
     };
   } catch {

@@ -88,6 +88,7 @@ export function useFormularioTurno({
         estadoPago: state.data.estadoPago,
         tipoPago: state.data.tipoPago,
         metodoPago: state.data.metodoPago,
+        ...(state.data.mediosCobro && { mediosCobro: state.data.mediosCobro }),
         horarioReservado: state.data.horarioReservado,
         barberoId: state.data.barberoId,
         servicioId: state.data.servicioId,

@@ -25,7 +25,6 @@ vi.mock("@/lib/email/enviar-email-cancelacion-turno-seguro", () => ({
 }));
 vi.mock("@/lib/notificaciones/enviar-aviso-push-turno", () => ({ enviarAvisoPushTurno: mocks.enviarPush }));
 vi.mock("@/lib/revalidar/revalidar-cache-turno", () => ({ revalidarCacheTurno: vi.fn() }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/server", () => ({ after: mocks.after }));
 
 import { cancelTurno } from "./cancelar-turno.actions";
@@ -87,11 +86,12 @@ describe("cancelTurno", () => {
           estado: { not: "CANCELADO" },
         }),
       }));
+      expect(mocks.enviarCancelacion).not.toHaveBeenCalled();
+      await mocks.after.mock.lastCall?.[0]();
       expect(mocks.enviarCancelacion).toHaveBeenCalledWith(
         expect.objectContaining({ estado: "CANCELADO" }),
         "CLIENTE",
       );
-      await mocks.after.mock.lastCall?.[0]();
       expect(mocks.enviarPush.mock.calls).toEqual([[turnoCancelado, "CANCELADO"]]);
     },
   );
@@ -101,6 +101,7 @@ describe("cancelTurno", () => {
     mocks.requerirAdmin.mockResolvedValue({ user: { id: "admin-1" } });
 
     await cancelTurno("turno-1");
+    await mocks.after.mock.lastCall?.[0]();
 
     expect(mocks.enviarCancelacion).toHaveBeenCalledWith(
       expect.objectContaining({ estado: "CANCELADO" }),

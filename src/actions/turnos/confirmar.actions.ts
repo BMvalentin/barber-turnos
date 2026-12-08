@@ -43,6 +43,12 @@ export async function confirmarTurno(turnoId: string) {
       const anterior = await tx.turno.findUnique({ where: { id: turnoId } });
       if (anterior?.metodoPago === "MERCADO_PAGO" &&
           (anterior.mpPreferenceId || anterior.estadoPago === "EN_ACREDITACION")) return null;
+      const datosConfirmacion = {
+        estado: ESTADOS_TURNO[1],
+        ...(anterior?.metodoPago === "TRANSFERENCIA" && anterior.estadoPago === "EN_ACREDITACION"
+          ? { estadoPago: anterior.tipoPago === "TOTAL" ? ESTADOS_PAGO[2] : ESTADOS_PAGO[1] }
+          : {}),
+      };
       const cambio = await tx.turno.updateMany({
         where: {
           id: turnoId,
@@ -51,17 +57,11 @@ export async function confirmarTurno(turnoId: string) {
           horarioReservado: { gt: ahora },
           tipoPago: turnoPrevio.tipoPago,
         },
-        data: {
-          estado: ESTADOS_TURNO[1],
-          ...(anterior?.metodoPago === "TRANSFERENCIA" && anterior.estadoPago === "EN_ACREDITACION"
-            ? { estadoPago: anterior.tipoPago === "TOTAL" ? ESTADOS_PAGO[2] : ESTADOS_PAGO[1] }
-            : {}),
-        },
+        data: datosConfirmacion,
       });
 
       if (cambio.count && anterior) {
-        const actual = await tx.turno.findUniqueOrThrow({ where: { id: turnoId } });
-        await registrarCambioCobroManual(tx, anterior, actual, admin.user.id);
+        await registrarCambioCobroManual(tx, anterior, { ...anterior, ...datosConfirmacion }, admin.user.id);
       }
       return cambio;
     });
@@ -79,16 +79,17 @@ export async function confirmarTurno(turnoId: string) {
       return { success: false, error: "Este turno ya no admite confirmación" };
     }
 
-    const turnoConfirmado = await prisma.turno.findUnique({
-      where: { id: turnoId },
-      include: INCLUDE_TURNO_CON_DETALLE,
+    after(async () => {
+      const turnoConfirmado = await prisma.turno.findUnique({
+        where: { id: turnoId, estado: ESTADOS_TURNO[1] },
+        include: INCLUDE_TURNO_CON_DETALLE,
+      });
+      if (!turnoConfirmado) return;
+      await Promise.allSettled([
+        enviarEmailsTurnoConfirmado(turnoConfirmado),
+        enviarAvisoPushTurno(turnoConfirmado, "CONFIRMADO"),
+      ]);
     });
-    if (turnoConfirmado) {
-      void enviarEmailsTurnoConfirmado(turnoConfirmado);
-      if (turnoConfirmado.estado === ESTADOS_TURNO[1]) {
-        after(() => enviarAvisoPushTurno(turnoConfirmado, "CONFIRMADO"));
-      }
-    }
 
     revalidateTag("turnos-global");
     revalidatePath("/dashboard");

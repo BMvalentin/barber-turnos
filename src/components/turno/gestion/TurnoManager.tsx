@@ -52,6 +52,7 @@ function convertirTurnoCreado(turno: TurnoConDetalle): TurnoListado {
     estadoPago: turno.estadoPago,
     tipoPago: turno.tipoPago,
     metodoPago: turno.metodoPago,
+    mediosCobro: turno.mediosCobro,
     user: {
       id: turno.user.id,
       name: turno.user.name,
@@ -199,8 +200,8 @@ export default function TurnoManager({
     }
     const nuevoEstadoPago = nuevoEstado === ESTADOS_TURNO[3]
       ? ESTADOS_PAGO[4]
-      : nuevoEstado === ESTADOS_TURNO[1]
-        ? turnoActual?.tipoPago === "TOTAL" ? ESTADOS_PAGO[2] : ESTADOS_PAGO[1]
+      : nuevoEstado === ESTADOS_TURNO[1] && turnoActual?.metodoPago === "TRANSFERENCIA" && turnoActual.estadoPago === "EN_ACREDITACION"
+        ? turnoActual.tipoPago === "TOTAL" ? ESTADOS_PAGO[2] : ESTADOS_PAGO[1]
         : undefined;
     actualizarTurnoLocal(idTurno, {
       estado: nuevoEstado,
@@ -209,9 +210,10 @@ export default function TurnoManager({
   }, [actualizarTurnoLocal, obtenerTurno]);
 
   const crearTurno = useCallback((turnoCreado: TurnoConDetalle) => {
-    registrarTurno(convertirTurnoCreado(turnoCreado));
+    const turno = convertirTurnoCreado(turnoCreado);
+    registrarTurno({ ...turno, mediosCobro: turno.mediosCobro ?? obtenerTurno(turno.id)?.mediosCobro });
     setPaginaActual(1);
-  }, [registrarTurno]);
+  }, [obtenerTurno, registrarTurno]);
 
   const reintentar = () => {
     if (agenda.error) void cargarMes(mesAgenda);

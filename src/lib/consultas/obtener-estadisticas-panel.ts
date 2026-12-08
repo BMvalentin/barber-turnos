@@ -5,6 +5,7 @@ import { obtenerVentasPorBarbero, sumarVentas } from "@/lib/consultas/obtener-ve
 import { obtenerPeriodoVentas, type PeriodoVentas } from "@/lib/consultas/periodo-ventas-panel";
 import { calcularGananciaEmpleado } from "@/lib/ganancias/calcular-ganancia-empleado";
 import { prisma } from "@/lib/prisma";
+import { TAG_VENTAS_TURNOS } from "@/lib/revalidar/revalidar-cache-turno";
 import type { ContextoPanel } from "@/lib/seguridad/requerir-admin";
 
 const LIMITE_AGENDA = 4;
@@ -55,7 +56,7 @@ export async function obtenerEstadisticasPanel(
   const [ventasPorBarbero, agenda, serviciosPopulares, empleados] = await Promise.all([
     getCachedData(
       ["admin-dashboard-ventas", periodo, hoy, alcanceVentas ?? "todos"],
-      ["admin-dashboard", "turnos-global"],
+      ["admin-dashboard", "turnos-global", TAG_VENTAS_TURNOS],
       () => obtenerVentasPorBarbero(inicio, finExclusivo, alcanceVentas),
       30,
     ),

@@ -28,6 +28,7 @@ const CLASE_ICONO =
 
 export default function ResumenReserva({
   error,
+  campoMedioCobro,
   servicio,
   barbero,
   fecha,
@@ -188,6 +189,7 @@ export default function ResumenReserva({
             valor={estadoPago}
             onChange={onCambiarEstadoPago}
           />
+          {campoMedioCobro}
         </>
       )}
 
