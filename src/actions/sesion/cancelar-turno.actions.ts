@@ -2,7 +2,6 @@
 
 import { registrarCancelacionServicio } from "@/lib/finanzas/eventos-turno";
 import { prisma } from "@/lib/prisma";
-import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { enviarEmailCancelacionTurnoSeguro } from "@/lib/email/enviar-email-cancelacion-turno-seguro";
 import { enviarAvisoPushTurno } from "@/lib/notificaciones/enviar-aviso-push-turno";
@@ -79,21 +78,18 @@ export async function cancelTurno(turnoId: string): Promise<ActionState> {
       };
     }
 
-    after(() => enviarAvisoPushTurno(turnoActualizado, "CANCELADO"));
-    await enviarEmailCancelacionTurnoSeguro(
-      turnoActualizado,
-      sesionAdmin ? "ADMINISTRADOR" : "CLIENTE",
-    );
+    after(async () => {
+      await Promise.allSettled([
+        enviarAvisoPushTurno(turnoActualizado, "CANCELADO"),
+        enviarEmailCancelacionTurnoSeguro(turnoActualizado, sesionAdmin ? "ADMINISTRADOR" : "CLIENTE"),
+      ]);
+    });
 
     revalidarCacheTurno(
       turnoActualizado.barberoId,
       obtenerFechaSola(turnoActualizado.horarioReservado),
       turnoActualizado.userId,
     );
-
-    revalidatePath("/dashboard");
-    revalidatePath("/admin/turno");
-    revalidatePath("/admin");
 
     return { success: true };
   } catch {

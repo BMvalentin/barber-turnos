@@ -1,6 +1,7 @@
 import type { comision_turno, Prisma, turno } from "../../../generated/prisma/client";
+import { bloquearCajaAbierta } from "./caja";
 import { importeFinanciero } from "./moneda";
-import { registrarEventoFinanciero } from "./integraciones";
+import { registrarEventoFinanciero, registrarEventoFinancieroNuevo } from "./integraciones";
 import { importeAcreditado, type CobroManual } from "@/lib/pagos/cobro-manual";
 
 const cero = BigInt(0);
@@ -8,8 +9,14 @@ const centavos = (valor: { toFixed(decimales: number): string }) => importeFinan
 
 export class ErrorCobroManual extends Error {}
 
+export type TurnoParaRegistroFinanciero = Pick<
+  turno, "id" | "estado" | "estadoPago" | "tipoPago" | "precioCongelado" | "seniaCongelada" | "metodoPago" |
+  "mpPreferenceId" | "elegibleComision" | "porcentajeAlCompletar" | "barberoId" | "servicioId"
+>;
+
 export async function registrarCambioCobroManual(
-  tx: Prisma.TransactionClient, anterior: turno | null, actual: turno, actorId: string, medioManual?: CobroManual,
+  tx: Prisma.TransactionClient, anterior: TurnoParaRegistroFinanciero | null, actual: TurnoParaRegistroFinanciero,
+  actorId: string, medioManual?: CobroManual,
 ) {
   const total = importeAcreditado(actual);
   const previo = anterior ? importeAcreditado(anterior) : cero;
@@ -35,7 +42,9 @@ export async function registrarCambioCobroManual(
       { id, medioId: "efectivo", importe: reparto.efectivo },
       { id: idTransferencia, medioId: "transferencia", importe: reparto.transferencia },
     ] : [{ id, medioId, importe }];
+    let caja: Awaited<ReturnType<typeof bloquearCajaAbierta>> | undefined;
     if (medioManual) {
+      // El turno está bloqueado: las otras escrituras de estos mismos ingresos esperan su transacción.
       const existentes = await tx.evento_financiero.findMany({
         where: { id: { in: [id, idTransferencia] } }, select: { id: true, medioId: true, importe: true },
       });
@@ -44,12 +53,19 @@ export async function registrarCambioCobroManual(
       ))) {
         throw new ErrorCobroManual("Ese cobro ya está registrado con otros datos. Revisá el pago antes de volver a cargarlo.");
       }
+      if (existentes.length) return consolidarComision(tx, actual);
+      caja = await bloquearCajaAbierta(tx);
     }
     for (const ingreso of ingresos) {
-      await registrarEventoFinanciero(tx, {
+      const evidencia = {
         ...ingreso, tipo: "INGRESO", integracion: "COBROS_MOVIMIENTOS", referencia: actual.id, categoriaId: "ingreso-servicios",
         descripcion: ingreso.medioId === "transferencia" ? "Transferencia confirmada" : "Cobro manual de turno", actorId,
-      });
+      } as const;
+      if (caja === undefined) {
+        await registrarEventoFinanciero(tx, evidencia);
+      } else {
+        await registrarEventoFinancieroNuevo(tx, evidencia, caja);
+      }
     }
   }
   await consolidarComision(tx, actual);
@@ -102,7 +118,7 @@ function calcularComision(base: bigint, porcentaje: Prisma.Decimal): bigint {
   return (base * centavos(porcentaje) + BigInt(5000)) / BigInt(10000);
 }
 
-export async function consolidarComision(tx: Prisma.TransactionClient, turno: turno) {
+export async function consolidarComision(tx: Prisma.TransactionClient, turno: TurnoParaRegistroFinanciero) {
   const porcentaje = turno.porcentajeAlCompletar;
   if (!turno.elegibleComision || !porcentaje || turno.estado !== "COMPLETADO") return;
   const base = centavos(turno.precioCongelado);

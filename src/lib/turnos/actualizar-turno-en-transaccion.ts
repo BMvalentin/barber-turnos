@@ -8,10 +8,11 @@ import { ESTADOS_TURNO } from "@/lib/constants";
 import { obtenerMediosDeCobro } from "@/lib/turnos/obtener-medios-de-cobro";
 import type { CobroManual } from "@/lib/pagos/cobro-manual";
 import type { MedioCobroTurno } from "@/types/turno";
-import { Prisma, type estado_pago, type turno_estado } from "../../../generated/prisma/client";
+import { Prisma, type estado_pago, type turno, type turno_estado } from "../../../generated/prisma/client";
 
 type ParametrosActualizarTurno = {
   id: string;
+  barberoIdPrevio: string;
   servicioId: string;
   barberoId: string;
   horario: Date;
@@ -26,7 +27,7 @@ type TurnoActualizado = Prisma.turnoGetPayload<{
   include: typeof INCLUDE_TURNO_CON_DETALLE;
 }>;
 
-type ActualizacionTurno = { turno: TurnoActualizado; turnoAnterior: TurnoActualizado; mediosCobro?: MedioCobroTurno[] };
+type ActualizacionTurno = { turno: TurnoActualizado; turnoAnterior: turno; mediosCobro?: MedioCobroTurno[] };
 
 type ResultadoActualizarTurno =
   | ({ ok: true } & ActualizacionTurno)
@@ -45,27 +46,18 @@ export async function actualizarTurnoEnTransaccion(
   parametros: ParametrosActualizarTurno,
 ): Promise<ResultadoActualizarTurno> {
   try {
-    const referenciaInicial = await prisma.turno.findUnique({
-      where: { id: parametros.id },
-      select: { barberoId: true },
-    });
-    if (!referenciaInicial) return { ok: false, error: "Turno no encontrado" };
-
-    const bloqueos = [
-      { barberoId: referenciaInicial.barberoId },
-      { barberoId: parametros.barberoId },
-    ].sort((primero, segundo) => {
-      return primero.barberoId.localeCompare(segundo.barberoId);
-    });
+    const bloqueos = [parametros.barberoIdPrevio, parametros.barberoId]
+      .sort((primero, segundo) => primero.localeCompare(segundo));
 
     const resultado = await prisma.$transaction(async (tx) => {
       const actualizar = async (): Promise<ActualizacionTurno> => {
         await tx.$queryRaw`SELECT id FROM turno WHERE id = ${parametros.id} FOR UPDATE`;
         const turnoAnterior = await tx.turno.findUnique({
           where: { id: parametros.id },
-          include: INCLUDE_TURNO_CON_DETALLE,
         });
         if (!turnoAnterior) throw new Error("TURNO_INEXISTENTE");
+        // Si el turno cambió de barbero, ya no tenemos bloqueada la agenda de origen.
+        if (turnoAnterior.barberoId !== parametros.barberoIdPrevio) throw new Error("BARBERO_MODIFICADO");
         if (turnoAnterior.estado === ESTADOS_TURNO[2]) {
           throw new Error("TURNO_COMPLETADO_NO_EDITABLE");
         }
@@ -74,7 +66,16 @@ export async function actualizarTurnoEnTransaccion(
           throw new Error("PAGO_MODIFICADO");
         }
 
-        const debeValidarReserva = esEstadoActivo(parametros.estado);
+        const claveSlot = esEstadoActivo(parametros.estado)
+          ? crearClaveSlot(parametros.barberoId, parametros.horario)
+          : null;
+        const debeValidarReserva = claveSlot !== null && (
+          turnoAnterior.claveSlot !== claveSlot ||
+          turnoAnterior.barberoId !== parametros.barberoId ||
+          turnoAnterior.horarioReservado.getTime() !== parametros.horario.getTime() ||
+          turnoAnterior.estado !== parametros.estado ||
+          turnoAnterior.servicioId !== parametros.servicioId
+        );
         const servicio = debeValidarReserva
           ? await validarReservaEnTransaccion(tx, {
               servicioId: parametros.servicioId,
@@ -97,9 +98,7 @@ export async function actualizarTurnoEnTransaccion(
           ...(servicio && turnoAnterior.servicioId !== parametros.servicioId
             ? { precioCongelado: servicio.precio, seniaCongelada: servicio.senia }
             : {}),
-          claveSlot: esEstadoActivo(parametros.estado)
-            ? crearClaveSlot(parametros.barberoId, parametros.horario)
-            : null,
+          claveSlot,
         };
 
         let turno: TurnoActualizado | null;
@@ -139,21 +138,19 @@ export async function actualizarTurnoEnTransaccion(
       };
 
       const ejecutarSegundoBloque = async () => {
-        if (bloqueos.length === 1 || (
-          bloqueos[0].barberoId === bloqueos[1].barberoId
-        )) {
+        if (bloqueos[0] === bloqueos[1]) {
           return actualizar();
         }
         return ejecutarConBloqueReserva(
           tx,
-          bloqueos[1].barberoId,
+          bloqueos[1],
           actualizar,
         );
       };
 
       return ejecutarConBloqueReserva(
         tx,
-        bloqueos[0].barberoId,
+        bloqueos[0],
         ejecutarSegundoBloque,
       );
     }, {
@@ -170,6 +167,9 @@ export async function actualizarTurnoEnTransaccion(
     }
     if (error instanceof Error && error.message === "PAGO_MODIFICADO") {
       return { ok: false, error: "El estado del pago cambió. Actualizá el turno e intentá de nuevo." };
+    }
+    if (error instanceof Error && error.message === "BARBERO_MODIFICADO") {
+      return { ok: false, error: "El turno cambió de barbero. Volvé a abrirlo e intentá de nuevo." };
     }
     const mensaje = interpretarErrorTurno(error);
     if (mensaje) return { ok: false, error: mensaje };

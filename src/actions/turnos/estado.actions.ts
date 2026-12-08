@@ -1,12 +1,12 @@
 "use server";
 
-import { ErrorCobroManual, registrarCambioCobroManual } from "@/lib/finanzas/eventos-turno";
+import { ErrorCobroManual, registrarCambioCobroManual, type TurnoParaRegistroFinanciero } from "@/lib/finanzas/eventos-turno";
 import { after } from "next/server";
-import { enviarEmailTurnoBarberoSeguro } from "@/lib/email/enviar-email-turno-barbero-seguro";
+import { enviarEmailsTurnoConfirmado } from "@/lib/email/enviar-emails-turno-confirmado";
 import { enviarEmailTurnoSeguro } from "@/lib/email/enviar-email-turno-seguro";
 import { enviarEmailCancelacionTurnoSeguro } from "@/lib/email/enviar-email-cancelacion-turno-seguro";
 import { enviarAvisoPushTurno } from "@/lib/notificaciones/enviar-aviso-push-turno";
-import { revalidarCacheTurno } from "@/lib/revalidar/revalidar-cache-turno";
+import { revalidarCacheTurno, revalidarVentasTurnos } from "@/lib/revalidar/revalidar-cache-turno";
 import { requerirAdmin } from "@/lib/seguridad/requerir-admin";
 import { actualizarTurnoEnTransaccion } from "@/lib/turnos/actualizar-turno-en-transaccion";
 import { obtenerMediosDeCobro } from "@/lib/turnos/obtener-medios-de-cobro";
@@ -19,6 +19,10 @@ import type { ActionState } from "@/types/action-state";
 import type { EstadoFormularioTurno, TurnoListado } from "@/types/turno";
 import type { turno_estado } from "../../../generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+
+type FilaCambioPago = Omit<TurnoParaRegistroFinanciero, "elegibleComision"> & {
+  elegibleComision: boolean | number;
+};
 
 function esEstadoTurno(valor: unknown): valor is turno_estado {
   return typeof valor === "string" && ESTADOS_TURNO.some((estado) => estado === valor);
@@ -102,16 +106,17 @@ export async function actualizarTurno(
       return { success: false, error: ERROR_MEDIO_COBRO_MANUAL };
     }
 
-    const cambiaReserva =
+    const solicitaReprogramar =
       servicioId !== turnoActual.servicioId ||
       barberoId !== turnoActual.barberoId ||
       horario.getTime() !== turnoActual.horarioReservado.getTime();
-    if (cambiaReserva && horario.getTime() <= Date.now() + MINIMO_ANTICIPACION_MS) {
+    if (solicitaReprogramar && horario.getTime() <= Date.now() + MINIMO_ANTICIPACION_MS) {
       return { success: false, error: "El nuevo horario debe ser con al menos 10 minutos de anticipación" };
     }
 
     const resultado = await actualizarTurnoEnTransaccion({
       id,
+      barberoIdPrevio: turnoActual.barberoId,
       servicioId,
       barberoId,
       horario,
@@ -130,27 +135,39 @@ export async function actualizarTurno(
     }
 
     const { turno, turnoAnterior } = resultado;
-    revalidarCacheTurno(turnoAnterior.barberoId, obtenerFechaSola(turnoAnterior.horarioReservado), turnoAnterior.userId);
-    revalidarCacheTurno(turno.barberoId, obtenerFechaSola(turno.horarioReservado), turno.userId);
+    const fechaAnterior = obtenerFechaSola(turnoAnterior.horarioReservado);
+    const fechaActual = obtenerFechaSola(turno.horarioReservado);
+    const cambiaBarbero = turno.barberoId !== turnoAnterior.barberoId;
+    const cambiaHorario = turno.horarioReservado.getTime() !== turnoAnterior.horarioReservado.getTime();
+    const cambiaReserva = cambiaBarbero || cambiaHorario || turno.servicioId !== turnoAnterior.servicioId;
+    if (cambiaReserva || turno.estado !== turnoAnterior.estado) {
+      revalidarCacheTurno(turno.barberoId, fechaActual, turno.userId);
+      if (cambiaBarbero || fechaActual !== fechaAnterior) {
+        revalidarCacheTurno(turnoAnterior.barberoId, fechaAnterior, turnoAnterior.userId);
+      }
+    } else if (turno.estadoPago !== turnoAnterior.estadoPago) {
+      revalidarVentasTurnos();
+    }
 
     if (turno.estado === "CANCELADO" && turnoAnterior.estado !== "CANCELADO") {
-      after(() => enviarAvisoPushTurno(turno, "CANCELADO"));
-      await enviarEmailCancelacionTurnoSeguro(turno, "ADMINISTRADOR");
+      after(async () => {
+        await Promise.allSettled([
+          enviarEmailCancelacionTurnoSeguro(turno, "ADMINISTRADOR"),
+          enviarAvisoPushTurno(turno, "CANCELADO"),
+        ]);
+      });
     }
     if (turno.estado === "PENDIENTE" || turno.estado === "CONFIRMADO") {
-      enviarEmailTurnoSeguro(turno, "ACTUALIZADO");
       const seConfirmo = turno.estado === "CONFIRMADO" && turnoAnterior.estado !== "CONFIRMADO";
-      if (seConfirmo) enviarEmailTurnoBarberoSeguro(turno, "CONFIRMADO");
-
-      const cambiaBarbero = turno.barberoId !== turnoAnterior.barberoId;
-      const cambioEnReserva = cambiaBarbero ||
-        turno.servicioId !== turnoAnterior.servicioId ||
-        turno.horarioReservado.getTime() !== turnoAnterior.horarioReservado.getTime();
-      if (seConfirmo || cambioEnReserva) {
+      if (seConfirmo || cambiaReserva) {
         after(async () => {
-          const avisos = [enviarAvisoPushTurno(turno, seConfirmo ? "CONFIRMADO" : "ACTUALIZADO")];
+          const avisos: Promise<unknown>[] = [
+            enviarAvisoPushTurno(turno, seConfirmo ? "CONFIRMADO" : "ACTUALIZADO"),
+          ];
           if (cambiaBarbero) avisos.push(enviarAvisoPushTurno(turno, "NUEVO_BARBERO"));
-          await Promise.all(avisos);
+          if (seConfirmo) avisos.push(enviarEmailsTurnoConfirmado(turno));
+          else if (cambiaHorario) avisos.push(enviarEmailTurnoSeguro(turno, "ACTUALIZADO"));
+          await Promise.allSettled(avisos);
         });
       }
     }
@@ -192,30 +209,36 @@ export async function actualizarEstadoPagoTurno(
       return { success: false, error: ERROR_MEDIO_COBRO_MANUAL };
     }
 
-    const { resultado, turno, mediosCobro } = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM \`turno\` WHERE id = ${id} FOR UPDATE`;
-      const anterior = await tx.turno.findUnique({ where: { id } });
-      const resultado = await tx.turno.updateMany({
-        where: {
-          id,
-          estadoPago: estadoAnterior,
-          estado: { not: ESTADOS_TURNO[3] },
-          NOT: { estadoPago: ESTADOS_PAGO[2] },
-        },
-        data: { estadoPago },
-      });
-      const turno = await tx.turno.findUnique({ where: { id } });
-      if (resultado.count && anterior && turno) {
-        await registrarCambioCobroManual(tx, anterior, turno, sesion.user.id, medioCobroManual);
+    const cambio = await prisma.$transaction(async (tx) => {
+      const [fila] = await tx.$queryRaw<FilaCambioPago[]>`
+        SELECT id, estado, estadoPago, tipoPago, precioCongelado, seniaCongelada,
+          metodoPago, mpPreferenceId, elegibleComision, porcentajeAlCompletar, barberoId, servicioId
+        FROM turno WHERE id = ${id} FOR UPDATE`;
+      if (!fila) return null;
+
+      const anterior = { ...fila, elegibleComision: Number(fila.elegibleComision) === 1 };
+      let turno = anterior;
+      let modificado = false;
+      if (anterior.estadoPago === estadoAnterior && anterior.estadoPago !== "PAGADO" && anterior.estado !== "CANCELADO") {
+        const { count } = await tx.turno.updateMany({
+          where: { id, estadoPago: estadoAnterior, estado: anterior.estado },
+          data: { estadoPago },
+        });
+        if (count === 1) {
+          turno = { ...anterior, estadoPago };
+          await registrarCambioCobroManual(tx, anterior, turno, sesion.user.id, medioCobroManual);
+          modificado = true;
+        }
       }
-      const cobros = turno && ESTADOS_PAGO_ACREDITADOS.some((estado) => estado === turno.estadoPago)
+      const cobros = ESTADOS_PAGO_ACREDITADOS.some((estado) => estado === turno.estadoPago)
         ? await obtenerMediosDeCobro([id], tx)
         : undefined;
-      return { resultado, turno, mediosCobro: cobros?.get(id) };
+      return { modificado, turno, mediosCobro: cobros?.get(id) };
     });
-    if (!turno) return { success: false, error: "Turno no encontrado" };
+    if (!cambio) return { success: false, error: "Turno no encontrado" };
+    const { modificado, turno, mediosCobro } = cambio;
     const data = { estado: turno.estado, estadoPago: turno.estadoPago, metodoPago: turno.metodoPago, mediosCobro };
-    if (resultado.count === 0) {
+    if (!modificado) {
       return {
         success: false,
         error: turno.estado === ESTADOS_TURNO[3] || turno.estadoPago === ESTADOS_PAGO[2]
@@ -225,14 +248,7 @@ export async function actualizarEstadoPagoTurno(
       };
     }
 
-    revalidarCacheTurno(turno.barberoId, obtenerFechaSola(turno.horarioReservado), turno.userId);
-    if (turno.estadoPago !== estadoPago) {
-      return {
-        success: false,
-        error: "El estado del pago volvió a cambiar. Revisá el valor actual.",
-        data,
-      };
-    }
+    revalidarVentasTurnos();
     return { success: true, data };
   } catch (error) {
     return { success: false, error: error instanceof ErrorCobroManual ? error.message : "No se pudo actualizar el estado del pago" };
