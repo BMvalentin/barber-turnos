@@ -7,6 +7,9 @@ import {
   SELECCION_USUARIO_BASICA,
 } from "@/lib/constants";
 import type { ActionState } from "@/types/action-state";
+import type { MedioCobroManual } from "@/types/pago";
+
+export type MedioCobroTurno = MedioCobroManual | "MERCADO_PAGO";
 
 export type HorarioNoDisponible = { barberoId: string; horario: string };
 export type EstadoFormularioTurno = ActionState<TurnoConDetalle> & {
@@ -75,6 +78,7 @@ export type TurnoConDetalle = Omit<
 > & {
   precioCongelado: number;
   seniaCongelada: number;
+  mediosCobro?: MedioCobroTurno[];
   /* El servicio se serializa con montos numéricos: los Decimal de Prisma
      no pueden viajar de Server a Client Components. */
   servicio: Omit<
@@ -134,6 +138,7 @@ export type TurnoListado = Omit<
   precioCongelado: number;
   seniaCongelada: number;
   estado: (typeof ESTADOS_TURNO)[number];
+  mediosCobro?: MedioCobroTurno[];
 };
 
 /* DTO aplanado del panel de testing de Mercado Pago (test-mp). */

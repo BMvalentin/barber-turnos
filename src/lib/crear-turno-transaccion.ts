@@ -1,4 +1,4 @@
-import { registrarCambioCobroManual } from "@/lib/finanzas/eventos-turno";
+import { ErrorCobroManual, registrarCambioCobroManual } from "@/lib/finanzas/eventos-turno";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "../../generated/prisma/client";
 import { INCLUDE_TURNO_CON_DETALLE } from "@/lib/turno-con-detalle";
@@ -8,13 +8,15 @@ import { ejecutarConBloqueReserva } from "@/lib/turnos/ejecutar-con-bloque-reser
 import { validarReservaEnTransaccion } from "@/lib/turnos/validar-reserva-en-transaccion";
 import { obtenerTurnoDuplicado } from "@/lib/consultas/obtener-turno-duplicado";
 import { randomUUID } from "node:crypto";
+import type { MedioCobroManual } from "@/types/pago";
+import type { CobroManual } from "@/lib/pagos/cobro-manual";
 
 type TurnoConDetalleCrudo = Prisma.turnoGetPayload<{
   include: typeof INCLUDE_TURNO_CON_DETALLE;
 }>;
 
 export type ResultadoCrearTurno =
-  | { ok: true; turno: TurnoConDetalleCrudo; creado: boolean }
+  | { ok: true; turno: TurnoConDetalleCrudo; creado: boolean; mediosCobro?: MedioCobroManual[] }
   | { ok: false; error: string };
 
 export interface ParametrosCrearTurno {
@@ -31,6 +33,7 @@ export interface ParametrosCrearTurno {
   idUsuarioActual: string;
   inicio: Date;
   estadoPago: (typeof ESTADOS_PAGO)[number];
+  medioCobroManual?: CobroManual;
   estadoFinal: (typeof ESTADOS_TURNO)[number];
   confirmarSinSeña?: boolean;
 }
@@ -151,7 +154,7 @@ export async function crearTurnoEnTransaccion(
             },
           });
 
-          if (p.desdePanel) await registrarCambioCobroManual(tx, null, turno, p.idUsuarioActual);
+          if (p.desdePanel) await registrarCambioCobroManual(tx, null, turno, p.idUsuarioActual, p.medioCobroManual);
           return { turno, reserva };
         });
       },
@@ -167,8 +170,12 @@ export async function crearTurnoEnTransaccion(
       barbero: resultadoTransaccion.reserva.barbero,
       servicio: resultadoTransaccion.reserva.servicio,
     };
-    return { ok: true, turno, creado: true };
+    const mediosCobro: MedioCobroManual[] | undefined = typeof p.medioCobroManual === "object"
+      ? ["EFECTIVO", "TRANSFERENCIA"]
+      : p.medioCobroManual ? [p.medioCobroManual] : undefined;
+    return { ok: true, turno, creado: true, mediosCobro };
   } catch (error) {
+    if (error instanceof ErrorCobroManual) return { ok: false, error: error.message };
     const mensaje = interpretarErrorTurno(error);
     if (mensaje === "Horario ocupado" && p.userId) {
       const turnoDuplicado = await obtenerTurnoDuplicado({

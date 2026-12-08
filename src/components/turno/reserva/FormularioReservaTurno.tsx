@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useRef, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import type { PropsFormularioReservaTurno } from "@/components/turno/reserva/tipos";
 import { useDisponibilidadHorarios } from "@/hooks/useDisponibilidadHorarios";
+import CampoMedioCobroManual from "@/components/turno/CampoMedioCobroManual";
 import PanelBarberoServicio from "@/components/turno/reserva/PanelBarberoServicio";
 import PanelFechaHorario from "@/components/turno/reserva/PanelFechaHorario";
 import ResumenReserva from "@/components/turno/reserva/ResumenReserva";
 import { cn } from "@/lib/utils/cn";
+import { COBRO_MANUAL_VACIO, cobroManualCompleto, importeAcreditado, requiereMedioCobroManual } from "@/lib/pagos/cobro-manual";
 
 export default function FormularioReservaTurno({
   vistaAdministrativa,
@@ -38,6 +40,10 @@ export default function FormularioReservaTurno({
   estadoTurno,
   setEstadoTurno,
 }: PropsFormularioReservaTurno) {
+  const [cobro, setCobro] = useState(COBRO_MANUAL_VACIO);
+  const registrarCobroManual = puedeGestionarTurnos &&
+    !(estadoTurno === "CANCELADO" && turnoInicial?.estado !== "CANCELADO") &&
+    requiereMedioCobroManual(estadoPago, turnoInicial?.estadoPago);
   const servicio = servicios.find((s) => s.id === selectedServicioId) ?? null;
   const barbero = barberos.find((b) => b.id === selectedBarberoId) ?? null;
   const servicioAsignado = serviciosFiltrados.find((opcion) => opcion.id === selectedServicioId);
@@ -84,12 +90,18 @@ export default function FormularioReservaTurno({
       clienteCompleto,
   );
 
-  const senia = turnoInicial
-    ? Number(turnoInicial.seniaCongelada)
-    : (servicio?.senia ?? 0);
+  const cambiaPrecio = servicio && servicio.id !== turnoInicial?.servicioId &&
+    (estadoTurno === "PENDIENTE" || estadoTurno === "CONFIRMADO");
+  const total = turnoInicial && !cambiaPrecio ? turnoInicial.precioCongelado : servicio?.precio ?? 0;
+  const senia = turnoInicial && !cambiaPrecio ? turnoInicial.seniaCongelada : servicio?.senia ?? 0;
+  const importeCobro = registrarCobroManual
+    ? importeAcreditado({ estadoPago, precioCongelado: total, seniaCongelada: senia }) -
+      (turnoInicial ? importeAcreditado(turnoInicial) : BigInt(0))
+    : BigInt(0);
+  const cobroCompleto = !registrarCobroManual || cobroManualCompleto(cobro, importeCobro);
 
   const manejarEnvio = (e: FormEvent<HTMLFormElement>) => {
-    if (completo) return;
+    if (completo && cobroCompleto) return;
     e.preventDefault();
     if (!selectedBarberoId) {
       toast.error("Elegí un barbero.", {
@@ -113,6 +125,8 @@ export default function FormularioReservaTurno({
           ? "Ingresá el nombre y el apellido del cliente."
           : "Seleccioná el cliente que tomará el turno.",
       });
+    } else {
+      toast.error(cobro.medio === "MIXTO" ? "Completá los importes del cobro mixto." : "Elegí el medio de pago para registrar el cobro.");
     }
   };
 
@@ -130,6 +144,7 @@ export default function FormularioReservaTurno({
       <input type="hidden" name="barberoId" value={selectedBarberoId} />
       {turnoInicial && <input type="hidden" name="id" value={turnoInicial.id} />}
       {turnoInicial && <input type="hidden" name="estado" value={estadoTurno} />}
+      {turnoInicial && <input type="hidden" name="estadoPagoPrevio" value={turnoInicial.estadoPago} />}
       {puedeGestionarTurnos && <input type="hidden" name="estadoPago" value={estadoPago} />}
       <input
         type="hidden"
@@ -167,7 +182,7 @@ export default function FormularioReservaTurno({
             barbero={barbero}
             fecha={disponibilidad.fecha}
             slotSeleccionado={disponibilidad.slotSeleccionado}
-            completo={completo}
+            completo={completo && cobroCompleto}
             onCancelar={onCancelar}
             puedeGestionarTurnos={puedeGestionarTurnos}
             usuarios={usuarios}
@@ -179,10 +194,16 @@ export default function FormularioReservaTurno({
             onCambiarClienteApellido={setClienteApellido}
             esEdicion={Boolean(turnoInicial)}
             estadoPago={estadoPago}
-            onCambiarEstadoPago={setEstadoPago}
+            onCambiarEstadoPago={(estado) => {
+              if (estado !== estadoPago) setCobro(COBRO_MANUAL_VACIO);
+              setEstadoPago(estado);
+            }}
+            campoMedioCobro={registrarCobroManual ? (
+              <CampoMedioCobroManual valor={cobro} importe={importeCobro} onChange={setCobro} />
+            ) : undefined}
             estadoTurno={estadoTurno}
             onCambiarEstadoTurno={setEstadoTurno}
-            total={turnoInicial?.precioCongelado}
+            total={turnoInicial ? total : undefined}
             clienteUsuario={
               session?.user
                 ? {

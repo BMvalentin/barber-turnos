@@ -12,6 +12,7 @@ export type ParcheTurnoCache = Partial<Pick<TurnoListado,
   | "estadoPago"
   | "tipoPago"
   | "metodoPago"
+  | "mediosCobro"
   | "horarioReservado"
   | "barberoId"
   | "servicioId"

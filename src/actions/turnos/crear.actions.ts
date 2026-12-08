@@ -14,6 +14,7 @@ import { revalidarDisponibilidadTurno } from "@/lib/turnos/revalidar-disponibili
 import { MINIMO_ANTICIPACION_MS, ESTADOS_TURNO, ESTADOS_PAGO, ESTADOS_PAGO_MANUALES } from "@/lib/constants";
 import { obtenerFechaSola } from "@/lib/utils/obtener-fecha-sola";
 import { esConflictoHorario } from "@/lib/interpretar-error-turno";
+import { ERROR_MEDIO_COBRO_MANUAL, leerCobroManual, requiereMedioCobroManual } from "@/lib/pagos/cobro-manual";
 import type { EstadoFormularioTurno } from "@/types/turno";
 import { z } from "zod";
 
@@ -110,6 +111,11 @@ async function crearTurno(
       (ESTADOS_PAGO_MANUALES as readonly string[]).includes(estadoPagoRaw)
         ? (estadoPagoRaw as (typeof ESTADOS_PAGO_MANUALES)[number])
         : ESTADOS_PAGO[0];
+    const registrarCobro = requiereMedioCobroManual(estadoPago);
+    const medioCobroManual = registrarCobro ? leerCobroManual(formData) : undefined;
+    if (registrarCobro && !medioCobroManual) {
+      return { success: false, error: ERROR_MEDIO_COBRO_MANUAL };
+    }
     const estadoFinal = estadoPago === ESTADOS_PAGO[1] || estadoPago === ESTADOS_PAGO[2] ? ESTADOS_TURNO[1] : ESTADOS_TURNO[0];
     const resultado = await crearTurnoEnTransaccion({
       desdePanel,
@@ -120,6 +126,7 @@ async function crearTurno(
       idUsuarioActual: session.user.id,
       inicio,
       estadoPago,
+      medioCobroManual,
       estadoFinal,
       confirmarSinSeña: !puedeGestionarTurnos,
     });
@@ -163,7 +170,10 @@ async function crearTurno(
       }
     });
     revalidarDisponibilidadTurno(barberoId, obtenerFechaSola(inicio), turno.userId);
-    return { success: true, data: serializarTurnoConDetalle(turno) };
+    return {
+      success: true,
+      data: { ...serializarTurnoConDetalle(turno), ...(resultado.mediosCobro && { mediosCobro: resultado.mediosCobro }) },
+    };
   } catch (error) {
     console.error("Error al crear turno:", error instanceof Error ? error.name : "desconocido");
     return { success: false, error: "Error al crear turno" };
