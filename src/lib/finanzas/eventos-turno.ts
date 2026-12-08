@@ -1,26 +1,56 @@
 import type { comision_turno, Prisma, turno } from "../../../generated/prisma/client";
 import { importeFinanciero } from "./moneda";
 import { registrarEventoFinanciero } from "./integraciones";
+import { importeAcreditado, type CobroManual } from "@/lib/pagos/cobro-manual";
 
 const cero = BigInt(0);
 const centavos = (valor: { toFixed(decimales: number): string }) => importeFinanciero.parse(valor.toFixed(2));
 
-function acreditado(turno: Pick<turno, "estadoPago" | "tipoPago" | "precioCongelado" | "seniaCongelada">): bigint {
-  if (turno.estadoPago === "PAGADO" || (turno.estadoPago === "APROBADO" && turno.tipoPago === "TOTAL")) return centavos(turno.precioCongelado);
-  if (turno.estadoPago === "SEÑADO" || (turno.estadoPago === "APROBADO" && turno.tipoPago === "SEÑA")) return centavos(turno.seniaCongelada);
-  return cero;
-}
+export class ErrorCobroManual extends Error {}
 
-export async function registrarCambioCobroManual(tx: Prisma.TransactionClient, anterior: turno | null, actual: turno, actorId: string) {
-  const total = acreditado(actual);
-  const previo = anterior ? acreditado(anterior) : cero;
-  if (actual.estado !== "CANCELADO" && anterior?.estadoPago !== actual.estadoPago && total > previo) {
-    await registrarEventoFinanciero(tx, {
-      id: `manual:${actual.id}:${actual.estadoPago}`, tipo: "INGRESO", importe: total - previo,
-      integracion: "COBROS_MOVIMIENTOS", referencia: actual.id, categoriaId: "ingreso-servicios",
-      medioId: actual.metodoPago === "TRANSFERENCIA" ? "transferencia" : "otro",
-      descripcion: actual.metodoPago === "TRANSFERENCIA" ? "Transferencia confirmada" : "Cobro manual de turno", actorId,
-    });
+export async function registrarCambioCobroManual(
+  tx: Prisma.TransactionClient, anterior: turno | null, actual: turno, actorId: string, medioManual?: CobroManual,
+) {
+  const total = importeAcreditado(actual);
+  const previo = anterior ? importeAcreditado(anterior) : cero;
+  const registrarIngreso = actual.estado !== "CANCELADO" && anterior?.estadoPago !== actual.estadoPago && total > previo;
+  if (medioManual && anterior?.metodoPago === "MERCADO_PAGO" &&
+      (anterior.estadoPago === "EN_ACREDITACION" || (anterior.estadoPago === "PENDIENTE" && anterior.mpPreferenceId))) {
+    throw new ErrorCobroManual("El turno tiene un cobro pendiente en Mercado Pago. Verificá ese pago antes de registrar el cobro manual.");
+  }
+  if (medioManual && !registrarIngreso) {
+    throw new ErrorCobroManual("Este cambio de estado no tiene un importe pendiente para cobrar.");
+  }
+  if (registrarIngreso) {
+    const id = `manual:${actual.id}:${actual.estadoPago}`;
+    const idTransferencia = `${id}:transferencia`;
+    const importe = total - previo;
+    const reparto = typeof medioManual === "object" ? medioManual : null;
+    if (reparto && reparto.efectivo + reparto.transferencia !== importe) {
+      throw new ErrorCobroManual("Los importes de efectivo y transferencia deben sumar el importe a cobrar.");
+    }
+    const medio = reparto ? "EFECTIVO" : medioManual ?? actual.metodoPago;
+    const medioId = medio === "EFECTIVO" ? "efectivo" : medio === "TRANSFERENCIA" ? "transferencia" : "otro";
+    const ingresos = reparto ? [
+      { id, medioId: "efectivo", importe: reparto.efectivo },
+      { id: idTransferencia, medioId: "transferencia", importe: reparto.transferencia },
+    ] : [{ id, medioId, importe }];
+    if (medioManual) {
+      const existentes = await tx.evento_financiero.findMany({
+        where: { id: { in: [id, idTransferencia] } }, select: { id: true, medioId: true, importe: true },
+      });
+      if (existentes.length && (existentes.length !== ingresos.length || existentes.some((evento) =>
+        !ingresos.some((ingreso) => ingreso.id === evento.id && ingreso.medioId === evento.medioId && ingreso.importe === evento.importe),
+      ))) {
+        throw new ErrorCobroManual("Ese cobro ya está registrado con otros datos. Revisá el pago antes de volver a cargarlo.");
+      }
+    }
+    for (const ingreso of ingresos) {
+      await registrarEventoFinanciero(tx, {
+        ...ingreso, tipo: "INGRESO", integracion: "COBROS_MOVIMIENTOS", referencia: actual.id, categoriaId: "ingreso-servicios",
+        descripcion: ingreso.medioId === "transferencia" ? "Transferencia confirmada" : "Cobro manual de turno", actorId,
+      });
+    }
   }
   await consolidarComision(tx, actual);
 }
@@ -76,7 +106,7 @@ export async function consolidarComision(tx: Prisma.TransactionClient, turno: tu
   const porcentaje = turno.porcentajeAlCompletar;
   if (!turno.elegibleComision || !porcentaje || turno.estado !== "COMPLETADO") return;
   const base = centavos(turno.precioCongelado);
-  if (base <= cero || acreditado(turno) < base) return;
+  if (base <= cero || importeAcreditado(turno) < base) return;
   const { _sum } = await tx.evento_financiero.aggregate({
     where: { referencia: turno.id, reversaDe: { not: null }, integracion: "COBROS_MOVIMIENTOS" }, _sum: { importe: true },
   });

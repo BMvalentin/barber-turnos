@@ -15,7 +15,8 @@ type Props = {
   tipoPago: TipoPago;
   datosTransferencia: DatosTransferencia;
   whatsappPhone: string;
-  onVolver: () => void;
+  onVolver?: () => void;
+  transferenciaEnCurso?: boolean;
   vistaAdministrativa?: boolean;
 };
 
@@ -25,6 +26,7 @@ export default function PanelTransferencia({
   datosTransferencia,
   whatsappPhone,
   onVolver,
+  transferenciaEnCurso = false,
   vistaAdministrativa = false,
 }: Props) {
   const [copiado, setCopiado] = useState<string | null>(null);
@@ -85,17 +87,19 @@ export default function PanelTransferencia({
 
   return (
     <div className="space-y-4">
-      <button
-        type="button"
-        onClick={onVolver}
-        className={cn(
-          "flex items-center gap-2 rounded-md text-left text-sm text-[var(--admin-texto-secundario)] transition-colors hover:text-[var(--admin-texto-primario)]",
-          !vistaAdministrativa && "min-h-11 px-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--page-focus-ring)]",
-        )}
-      >
-        <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
-        Cambiar método de pago
-      </button>
+      {onVolver && (
+        <button
+          type="button"
+          onClick={onVolver}
+          className={cn(
+            "flex items-center gap-2 rounded-md text-left text-sm text-[var(--admin-texto-secundario)] transition-colors hover:text-[var(--admin-texto-primario)]",
+            !vistaAdministrativa && "min-h-11 px-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--page-focus-ring)]",
+          )}
+        >
+          <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
+          Cambiar método de pago
+        </button>
+      )}
 
       <div className={cn(
         "border p-4",
@@ -108,7 +112,11 @@ export default function PanelTransferencia({
           <div>
             <p className={cn("font-semibold", vistaAdministrativa ? "text-[var(--admin-texto-primario)]" : "text-[var(--tema-primario-suave-texto)]")}>Datos para transferir</p>
             <p className={cn("mt-1 text-sm", vistaAdministrativa ? "text-[var(--admin-texto-secundario)]" : "text-[var(--tema-primario-suave-texto)]")}>
-              Transferí exactamente <strong>${formatearMoneda(monto)}</strong> y luego adjuntá el comprobante en WhatsApp.
+              {transferenciaEnCurso ? (
+                <>El importe es de <strong>${formatearMoneda(monto)}</strong>. Si ya transferiste, mandá el comprobante por WhatsApp.</>
+              ) : (
+                <>Transferí exactamente <strong>${formatearMoneda(monto)}</strong> y luego adjuntá el comprobante en WhatsApp.</>
+              )}
             </p>
           </div>
         </div>

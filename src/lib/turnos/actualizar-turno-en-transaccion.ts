@@ -1,10 +1,13 @@
-import { congelarComision, registrarCambioCobroManual } from "@/lib/finanzas/eventos-turno";
+import { congelarComision, ErrorCobroManual, registrarCambioCobroManual } from "@/lib/finanzas/eventos-turno";
 import { prisma } from "@/lib/prisma";
 import { interpretarErrorTurno } from "@/lib/interpretar-error-turno";
 import { INCLUDE_TURNO_CON_DETALLE } from "@/lib/turno-con-detalle";
 import { ejecutarConBloqueReserva } from "@/lib/turnos/ejecutar-con-bloque-reserva";
 import { validarReservaEnTransaccion } from "@/lib/turnos/validar-reserva-en-transaccion";
 import { ESTADOS_TURNO } from "@/lib/constants";
+import { obtenerMediosDeCobro } from "@/lib/turnos/obtener-medios-de-cobro";
+import type { CobroManual } from "@/lib/pagos/cobro-manual";
+import type { MedioCobroTurno } from "@/types/turno";
 import { Prisma, type estado_pago, type turno_estado } from "../../../generated/prisma/client";
 
 type ParametrosActualizarTurno = {
@@ -15,6 +18,7 @@ type ParametrosActualizarTurno = {
   estado: turno_estado;
   estadoPago: estado_pago;
   estadoPagoPrevio: estado_pago;
+  medioCobroManual?: CobroManual;
   idUsuarioActual: string;
 };
 
@@ -22,8 +26,10 @@ type TurnoActualizado = Prisma.turnoGetPayload<{
   include: typeof INCLUDE_TURNO_CON_DETALLE;
 }>;
 
+type ActualizacionTurno = { turno: TurnoActualizado; turnoAnterior: TurnoActualizado; mediosCobro?: MedioCobroTurno[] };
+
 type ResultadoActualizarTurno =
-  | { ok: true; turno: TurnoActualizado; turnoAnterior: TurnoActualizado }
+  | ({ ok: true } & ActualizacionTurno)
   | { ok: false; error: string };
 
 function esEstadoActivo(estado: turno_estado): boolean {
@@ -53,7 +59,7 @@ export async function actualizarTurnoEnTransaccion(
     });
 
     const resultado = await prisma.$transaction(async (tx) => {
-      const actualizar = async (): Promise<{ turno: TurnoActualizado; turnoAnterior: TurnoActualizado }> => {
+      const actualizar = async (): Promise<ActualizacionTurno> => {
         await tx.$queryRaw`SELECT id FROM turno WHERE id = ${parametros.id} FOR UPDATE`;
         const turnoAnterior = await tx.turno.findUnique({
           where: { id: parametros.id },
@@ -122,13 +128,14 @@ export async function actualizarTurnoEnTransaccion(
         }
         if (!turno) throw new Error("TURNO_INEXISTENTE");
 
-        await registrarCambioCobroManual(tx, turnoAnterior, turno, parametros.idUsuarioActual);
+        await registrarCambioCobroManual(tx, turnoAnterior, turno, parametros.idUsuarioActual, parametros.medioCobroManual);
         if (turno.elegibleComision && turno.estado === "COMPLETADO") {
           const barbero = await tx.barbero.findUniqueOrThrow({ where: { id: turno.barberoId }, select: { porcentajeGanancia: true } });
           const congelado = await congelarComision(tx, turno, barbero.porcentajeGanancia);
           turno = { ...turno, ...congelado };
         }
-        return { turno, turnoAnterior };
+        const cobros = parametros.medioCobroManual ? await obtenerMediosDeCobro([turno.id], tx) : undefined;
+        return { turno, turnoAnterior, mediosCobro: cobros?.get(turno.id) };
       };
 
       const ejecutarSegundoBloque = async () => {
@@ -157,6 +164,7 @@ export async function actualizarTurnoEnTransaccion(
 
     return { ok: true, ...resultado };
   } catch (error) {
+    if (error instanceof ErrorCobroManual) return { ok: false, error: error.message };
     if (error instanceof Error && error.message === "TURNO_COMPLETADO_NO_EDITABLE") {
       return { ok: false, error: "No se pueden editar turnos completados" };
     }

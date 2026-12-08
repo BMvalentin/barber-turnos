@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(),
+  transaccion: vi.fn(),
+  registrarEvento: vi.fn(),
   requerirAdmin: vi.fn(),
   actualizarEnTransaccion: vi.fn(),
   enviarCancelacion: vi.fn(),
@@ -12,7 +14,8 @@ const mocks = vi.hoisted(() => ({
   serializar: vi.fn(),
 }));
 
-vi.mock("@/lib/prisma", () => ({ prisma: { turno: { findUnique: mocks.findUnique } } }));
+vi.mock("@/lib/prisma", () => ({ prisma: { turno: { findUnique: mocks.findUnique }, $transaction: mocks.transaccion } }));
+vi.mock("@/lib/finanzas/integraciones", () => ({ registrarEventoFinanciero: mocks.registrarEvento }));
 vi.mock("@/lib/seguridad/requerir-admin", () => ({ requerirAdmin: mocks.requerirAdmin }));
 vi.mock("@/lib/turnos/actualizar-turno-en-transaccion", () => ({
   actualizarTurnoEnTransaccion: mocks.actualizarEnTransaccion,
@@ -27,7 +30,7 @@ vi.mock("next/server", () => ({ after: mocks.after }));
 vi.mock("@/lib/revalidar/revalidar-cache-turno", () => ({ revalidarCacheTurno: vi.fn() }));
 vi.mock("@/lib/serializar-turno-con-detalle", () => ({ serializarTurnoConDetalle: mocks.serializar }));
 
-import { actualizarTurno } from "./estado.actions";
+import { actualizarEstadoPagoTurno, actualizarTurno } from "./estado.actions";
 
 const fecha = new Date("2026-12-10T15:00:00.000Z");
 const turno = {
@@ -140,6 +143,167 @@ describe("actualizarTurno: turnos completados", () => {
     expect(mocks.enviarBarbero).not.toHaveBeenCalled();
     expect(mocks.enviarCancelacion).not.toHaveBeenCalled();
     expect(mocks.after).not.toHaveBeenCalled();
+  });
+});
+
+describe("cobros manuales desde el listado", () => {
+  const cobroBase = {
+    ...turno, id: "turno-1", userId: "cliente-1", estado: "CONFIRMADO", metodoPago: null,
+    tipoPago: null, mpPreferenceId: null, precioCongelado: 1000, seniaCongelada: 200,
+  };
+
+  function prepararCobro(inicial: typeof cobroBase | (Omit<typeof cobroBase, "metodoPago" | "tipoPago" | "mpPreferenceId"> & {
+    metodoPago: "MERCADO_PAGO";
+    tipoPago: "SEÑA";
+    mpPreferenceId: string;
+  }), mediosPrevios: { referencia: string; medioId: string; movimientoId: null }[] = []) {
+    let turnoPersistido = inicial;
+    const actualizar = vi.fn();
+    mocks.transaccion.mockImplementation(async (callback) => {
+      let turnoEnTransaccion = turnoPersistido;
+      actualizar.mockImplementation(({ where, data }) => {
+        if (where.estadoPago !== turnoEnTransaccion.estadoPago) return { count: 0 };
+        turnoEnTransaccion = { ...turnoEnTransaccion, estadoPago: data.estadoPago };
+        return { count: 1 };
+      });
+      const resultado = await callback({
+        $queryRaw: vi.fn(),
+        turno: { findUnique: () => turnoEnTransaccion, updateMany: actualizar },
+        evento_financiero: {
+          findMany: ({ where }: { where: { id?: { in: string[] } } }) => {
+            const ingresos = mocks.registrarEvento.mock.calls.map(([, evento]) => ({ ...evento, movimientoId: null }));
+            const ids = where.id?.in;
+            return ids ? ingresos.filter((ingreso) => ids.includes(ingreso.id)) : [...mediosPrevios, ...ingresos];
+          },
+        },
+      });
+      turnoPersistido = turnoEnTransaccion;
+      return resultado;
+    });
+    return actualizar;
+  }
+
+  beforeEach(() => {
+    mocks.requerirAdmin.mockResolvedValue({ user: { id: "admin-1" } });
+  });
+
+  afterEach(() => vi.clearAllMocks());
+
+  it("devuelve la transferencia registrada al cargar una seña y evita repetir el ingreso", async () => {
+    prepararCobro(cobroBase);
+
+    await expect(actualizarEstadoPagoTurno("turno-1", "SEÑADO", "PENDIENTE", "TRANSFERENCIA")).resolves.toMatchObject({
+      success: true, data: { estadoPago: "SEÑADO", mediosCobro: ["TRANSFERENCIA"] },
+    });
+    expect(mocks.registrarEvento).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      referencia: "turno-1", medioId: "transferencia", importe: BigInt(20000),
+    }));
+
+    await expect(actualizarEstadoPagoTurno("turno-1", "SEÑADO", "PENDIENTE", "EFECTIVO")).resolves.toMatchObject({
+      success: false, data: { estadoPago: "SEÑADO", mediosCobro: ["TRANSFERENCIA"] },
+    });
+    expect(mocks.registrarEvento).toHaveBeenCalledTimes(1);
+  });
+
+  it("registra en efectivo solo el saldo y conserva la seña de Mercado Pago", async () => {
+    prepararCobro(
+      { ...cobroBase, estadoPago: "SEÑADO", metodoPago: "MERCADO_PAGO", tipoPago: "SEÑA", mpPreferenceId: "preferencia" },
+      [{ referencia: "turno-1", medioId: "mercado-pago", movimientoId: null }],
+    );
+
+    await expect(actualizarEstadoPagoTurno("turno-1", "PAGADO", "SEÑADO", "EFECTIVO")).resolves.toMatchObject({
+      success: true, data: { estadoPago: "PAGADO", metodoPago: "MERCADO_PAGO", mediosCobro: ["MERCADO_PAGO", "EFECTIVO"] },
+    });
+    expect(mocks.registrarEvento).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      medioId: "efectivo", importe: BigInt(80000),
+    }));
+  });
+
+  function formularioMixto(efectivo: string, transferencia: string) {
+    const datos = new FormData();
+    datos.set("medioCobroManual", "MIXTO");
+    datos.set("importeEfectivo", efectivo);
+    datos.set("importeTransferencia", transferencia);
+    return datos;
+  }
+
+  it("registra el pago total con ambos medios e identifica cada importe", async () => {
+    prepararCobro(cobroBase);
+    const datos = formularioMixto("600,25", "399.75");
+
+    await expect(actualizarEstadoPagoTurno("turno-1", "PAGADO", "PENDIENTE", datos)).resolves.toMatchObject({
+      success: true, data: { estadoPago: "PAGADO", mediosCobro: ["EFECTIVO", "TRANSFERENCIA"] },
+    });
+    expect(mocks.registrarEvento.mock.calls.map(([, cobro]) => [cobro.medioId, cobro.importe])).toEqual([
+      ["efectivo", BigInt(60025)], ["transferencia", BigInt(39975)],
+    ]);
+
+    await expect(actualizarEstadoPagoTurno("turno-1", "PAGADO", "PENDIENTE", datos)).resolves.toMatchObject({
+      success: false, data: { mediosCobro: ["EFECTIVO", "TRANSFERENCIA"] },
+    });
+    expect(mocks.registrarEvento).toHaveBeenCalledTimes(2);
+  });
+
+  it("compara un cobro mixto del saldo contra la deuda luego de descontar la seña", async () => {
+    prepararCobro({ ...cobroBase, estadoPago: "SEÑADO" });
+
+    await expect(actualizarEstadoPagoTurno("turno-1", "PAGADO", "SEÑADO", formularioMixto("400", "401"))).resolves.toMatchObject({
+      success: false, error: expect.stringContaining("deben sumar"),
+    });
+    expect(mocks.registrarEvento).not.toHaveBeenCalled();
+
+    await expect(actualizarEstadoPagoTurno("turno-1", "PAGADO", "SEÑADO", formularioMixto("400", "400"))).resolves.toMatchObject({
+      success: true, data: { mediosCobro: ["EFECTIVO", "TRANSFERENCIA"] },
+    });
+  });
+
+  it("rechaza una parte de importe cero antes de abrir la transacción", async () => {
+    await expect(actualizarEstadoPagoTurno("turno-1", "PAGADO", "PENDIENTE", formularioMixto("0", "1000"))).resolves.toMatchObject({
+      success: false, error: expect.stringContaining("mayor a cero"),
+    });
+    expect(mocks.transaccion).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, "MERCADO_PAGO"])("rechaza el medio manual %s antes de mutar", async (medio) => {
+    await expect(actualizarEstadoPagoTurno("turno-1", "PAGADO", "PENDIENTE", medio)).resolves.toMatchObject({ success: false });
+    expect(mocks.transaccion).not.toHaveBeenCalled();
+  });
+
+  it("requiere autorización del administrador antes de registrar el cobro", async () => {
+    mocks.requerirAdmin.mockResolvedValue(null);
+    await expect(actualizarEstadoPagoTurno("turno-1", "PAGADO", "PENDIENTE", "EFECTIVO")).resolves.toEqual({
+      success: false, error: "No autorizado",
+    });
+    expect(mocks.transaccion).not.toHaveBeenCalled();
+  });
+
+  it("rechaza el cobro manual mientras Mercado Pago tiene un intento pendiente", async () => {
+    prepararCobro({ ...cobroBase, metodoPago: "MERCADO_PAGO", tipoPago: "SEÑA", mpPreferenceId: "preferencia" });
+
+    await expect(actualizarEstadoPagoTurno("turno-1", "PAGADO", "PENDIENTE", "EFECTIVO")).resolves.toMatchObject({
+      success: false, error: expect.stringContaining("Mercado Pago"),
+    });
+    expect(mocks.registrarEvento).not.toHaveBeenCalled();
+  });
+});
+
+describe("cobros manuales al editar el turno", () => {
+  afterEach(() => vi.clearAllMocks());
+
+  it("valida el medio y envía el elegido a la transacción de edición", async () => {
+    mocks.requerirAdmin.mockResolvedValue({ user: { id: "admin-1" } });
+    mocks.findUnique.mockResolvedValue(turno);
+    mocks.actualizarEnTransaccion.mockResolvedValue({ ok: false, error: "Simulación" });
+    const formulario = new FormData();
+    formulario.set("id", "turno-1");
+    formulario.set("estadoPago", "PAGADO");
+
+    await expect(actualizarTurno({}, formulario)).resolves.toMatchObject({ success: false, error: expect.stringContaining("Elegí") });
+    expect(mocks.actualizarEnTransaccion).not.toHaveBeenCalled();
+
+    formulario.set("medioCobroManual", "EFECTIVO");
+    await actualizarTurno({}, formulario);
+    expect(mocks.actualizarEnTransaccion).toHaveBeenCalledWith(expect.objectContaining({ estadoPago: "PAGADO", medioCobroManual: "EFECTIVO" }));
   });
 });
 

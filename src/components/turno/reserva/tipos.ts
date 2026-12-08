@@ -111,6 +111,7 @@ export type PropsTarjetaServicioReserva = {
 
 export type PropsResumenReserva = {
   error?: string;
+  campoMedioCobro?: ReactNode;
   servicio: ServicioData | null;
   barbero: BarberoData | null;
   fecha: Date | undefined;

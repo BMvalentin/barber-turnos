@@ -1,6 +1,6 @@
 "use server";
 
-import { registrarCambioCobroManual } from "@/lib/finanzas/eventos-turno";
+import { ErrorCobroManual, registrarCambioCobroManual } from "@/lib/finanzas/eventos-turno";
 import { after } from "next/server";
 import { enviarEmailTurnoBarberoSeguro } from "@/lib/email/enviar-email-turno-barbero-seguro";
 import { enviarEmailTurnoSeguro } from "@/lib/email/enviar-email-turno-seguro";
@@ -9,12 +9,14 @@ import { enviarAvisoPushTurno } from "@/lib/notificaciones/enviar-aviso-push-tur
 import { revalidarCacheTurno } from "@/lib/revalidar/revalidar-cache-turno";
 import { requerirAdmin } from "@/lib/seguridad/requerir-admin";
 import { actualizarTurnoEnTransaccion } from "@/lib/turnos/actualizar-turno-en-transaccion";
+import { obtenerMediosDeCobro } from "@/lib/turnos/obtener-medios-de-cobro";
+import { ERROR_MEDIO_COBRO_MANUAL, leerCobroManual, requiereMedioCobroManual } from "@/lib/pagos/cobro-manual";
 import { serializarTurnoConDetalle } from "@/lib/serializar-turno-con-detalle";
 import { obtenerFechaSola } from "@/lib/utils/obtener-fecha-sola";
 import { esConflictoHorario } from "@/lib/interpretar-error-turno";
-import { ESTADOS_PAGO, ESTADOS_PAGO_MANUALES, ESTADOS_TURNO, MINIMO_ANTICIPACION_MS } from "@/lib/constants";
+import { ESTADOS_PAGO, ESTADOS_PAGO_ACREDITADOS, ESTADOS_PAGO_MANUALES, ESTADOS_TURNO, MINIMO_ANTICIPACION_MS } from "@/lib/constants";
 import type { ActionState } from "@/types/action-state";
-import type { EstadoFormularioTurno } from "@/types/turno";
+import type { EstadoFormularioTurno, TurnoListado } from "@/types/turno";
 import type { turno_estado } from "../../../generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
@@ -57,6 +59,10 @@ export async function actualizarTurno(
     if (turnoActual.estado === ESTADOS_TURNO[2]) {
       return { success: false, error: "No se pueden editar turnos completados" };
     }
+    const estadoPagoPrevio = formData.get("estadoPagoPrevio");
+    if (estadoPagoPrevio !== null && estadoPagoPrevio !== turnoActual.estadoPago) {
+      return { success: false, error: "El estado del pago cambió. Volvé a abrir el turno." };
+    }
 
     const servicioId = formData.get("servicioId") || turnoActual.servicioId;
     const barberoId = formData.get("barberoId") || turnoActual.barberoId;
@@ -90,6 +96,11 @@ export async function actualizarTurno(
           ? estadoPagoRecibido
           : turnoActual.estadoPago
     );
+    const registrarCobro = requiereMedioCobroManual(estadoPago, turnoActual.estadoPago);
+    const medioCobroManual = registrarCobro ? leerCobroManual(formData) : undefined;
+    if (registrarCobro && !medioCobroManual) {
+      return { success: false, error: ERROR_MEDIO_COBRO_MANUAL };
+    }
 
     const cambiaReserva =
       servicioId !== turnoActual.servicioId ||
@@ -107,6 +118,7 @@ export async function actualizarTurno(
       estado,
       estadoPago,
       estadoPagoPrevio: turnoActual.estadoPago,
+      medioCobroManual,
       idUsuarioActual: sesion.user.id,
     });
     if (!resultado.ok) {
@@ -143,7 +155,10 @@ export async function actualizarTurno(
       }
     }
 
-    return { success: true, data: serializarTurnoConDetalle(turno) };
+    return {
+      success: true,
+      data: { ...serializarTurnoConDetalle(turno), ...(resultado.mediosCobro && { mediosCobro: resultado.mediosCobro }) },
+    };
   } catch (error) {
     console.error("Error al actualizar turno:", error);
     return { success: false, error: "Error al actualizar el turno" };
@@ -154,10 +169,8 @@ export async function actualizarEstadoPagoTurno(
   id: unknown,
   estadoPago: unknown,
   estadoAnterior: unknown,
-): Promise<ActionState<{
-  estadoPago: (typeof ESTADOS_PAGO)[number];
-  estado: (typeof ESTADOS_TURNO)[number];
-}>> {
+  medioRecibido?: unknown,
+): Promise<ActionState<Pick<TurnoListado, "estado" | "estadoPago" | "metodoPago" | "mediosCobro">>> {
   try {
     const sesion = await requerirAdmin();
     if (!sesion?.user?.id) return { success: false, error: "No autorizado" };
@@ -173,8 +186,13 @@ export async function actualizarEstadoPagoTurno(
     if (estadoAnterior === ESTADOS_PAGO[1] && estadoPago === ESTADOS_PAGO[0]) {
       return { success: false, error: "Un pago señado no puede volver a pendiente" };
     }
+    const registrarCobro = requiereMedioCobroManual(estadoPago, estadoAnterior);
+    const medioCobroManual = registrarCobro ? leerCobroManual(medioRecibido) : undefined;
+    if (registrarCobro && !medioCobroManual) {
+      return { success: false, error: ERROR_MEDIO_COBRO_MANUAL };
+    }
 
-    const { resultado, turno } = await prisma.$transaction(async (tx) => {
+    const { resultado, turno, mediosCobro } = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM \`turno\` WHERE id = ${id} FOR UPDATE`;
       const anterior = await tx.turno.findUnique({ where: { id } });
       const resultado = await tx.turno.updateMany({
@@ -187,17 +205,23 @@ export async function actualizarEstadoPagoTurno(
         data: { estadoPago },
       });
       const turno = await tx.turno.findUnique({ where: { id } });
-      if (resultado.count && anterior && turno) await registrarCambioCobroManual(tx, anterior, turno, sesion.user.id);
-      return { resultado, turno };
+      if (resultado.count && anterior && turno) {
+        await registrarCambioCobroManual(tx, anterior, turno, sesion.user.id, medioCobroManual);
+      }
+      const cobros = turno && ESTADOS_PAGO_ACREDITADOS.some((estado) => estado === turno.estadoPago)
+        ? await obtenerMediosDeCobro([id], tx)
+        : undefined;
+      return { resultado, turno, mediosCobro: cobros?.get(id) };
     });
     if (!turno) return { success: false, error: "Turno no encontrado" };
+    const data = { estado: turno.estado, estadoPago: turno.estadoPago, metodoPago: turno.metodoPago, mediosCobro };
     if (resultado.count === 0) {
       return {
         success: false,
         error: turno.estado === ESTADOS_TURNO[3] || turno.estadoPago === ESTADOS_PAGO[2]
           ? "El estado del pago de un turno pagado o cancelado no se puede modificar."
           : "El estado del pago cambió. Revisá el valor actual e intentá de nuevo.",
-        data: { estado: turno.estado, estadoPago: turno.estadoPago },
+        data,
       };
     }
 
@@ -206,11 +230,11 @@ export async function actualizarEstadoPagoTurno(
       return {
         success: false,
         error: "El estado del pago volvió a cambiar. Revisá el valor actual.",
-        data: { estado: turno.estado, estadoPago: turno.estadoPago },
+        data,
       };
     }
-    return { success: true, data: { estado: turno.estado, estadoPago: turno.estadoPago } };
-  } catch {
-    return { success: false, error: "No se pudo actualizar el estado del pago" };
+    return { success: true, data };
+  } catch (error) {
+    return { success: false, error: error instanceof ErrorCobroManual ? error.message : "No se pudo actualizar el estado del pago" };
   }
 }
