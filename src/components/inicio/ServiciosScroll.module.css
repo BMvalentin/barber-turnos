@@ -240,3 +240,70 @@
     will-change: auto;
   }
 }
+
+
+.controles {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .pista {
+    overflow: hidden;
+    padding-inline: 1.25rem;
+    scroll-snap-type: none;
+  }
+
+  .fila {
+    width: 100%;
+    justify-content: center;
+    gap: 0;
+    will-change: auto;
+  }
+
+  .tarjeta {
+    display: none;
+    width: 100%;
+    max-width: 25rem;
+    min-width: 0;
+  }
+
+  .tarjetaVisible {
+    display: block;
+  }
+
+  .pistaTactil {
+    display: none;
+  }
+
+  .controles {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 1.25rem;
+    color: var(--admin-texto-secundario);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .controles button {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border: 1px solid var(--page-separador);
+    border-radius: 50%;
+    background: var(--admin-surface);
+    color: var(--admin-texto-primario);
+    cursor: pointer;
+  }
+
+  .controles button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  .controles button:focus-visible {
+    outline: 2px solid var(--page-focus-ring);
+    outline-offset: 3px;
+  }
+}
