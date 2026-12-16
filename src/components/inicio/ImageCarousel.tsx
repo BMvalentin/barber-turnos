@@ -10,11 +10,14 @@ import styles from "./ServiciosScroll.module.css";
 export function ImageCarousel({ slides }: { slides: ServicioSlide[] }) {
   const seccionRef = useRef<HTMLElement>(null);
   const pistaRef = useRef<HTMLDivElement>(null);
+  const [indiceActivo, setIndiceActivo] = useState(0);
+  const indiceVisible = Math.min(indiceActivo, Math.max(0, slides.length - 1));
+  const mover = (paso: number) => setIndiceActivo((actual) => Math.max(0, Math.min(slides.length - 1, Math.min(actual, slides.length - 1) + paso)));
   const [medidas, setMedidas] = useState({ distancia: 0, habilitado: false });
 
   const medir = useCallback(() => {
     const pista = pistaRef.current;
-    const habilitado = window.matchMedia("(prefers-reduced-motion: no-preference)").matches;
+    const habilitado = window.matchMedia("(min-width: 768px) and (prefers-reduced-motion: no-preference)").matches;
     const distancia = pista ? Math.max(0, pista.scrollWidth - pista.clientWidth) : 0;
     setMedidas((actuales) => actuales.distancia === distancia && actuales.habilitado === habilitado
       ? actuales
@@ -29,7 +32,7 @@ export function ImageCarousel({ slides }: { slides: ServicioSlide[] }) {
     const observador = new ResizeObserver(medir);
     observador.observe(pista);
     Array.from(pista.children).forEach((hijo) => observador.observe(hijo));
-    const consulta = window.matchMedia("(prefers-reduced-motion: no-preference)");
+    const consulta = window.matchMedia("(min-width: 768px) and (prefers-reduced-motion: no-preference)");
     consulta.addEventListener("change", medir);
     window.addEventListener("resize", medir);
 
@@ -50,7 +53,13 @@ export function ImageCarousel({ slides }: { slides: ServicioSlide[] }) {
     : undefined;
   const usarSticky = medidas.habilitado && medidas.distancia > 0;
   const manejarTeclas = (evento: KeyboardEvent<HTMLDivElement>) => {
-    if (!usarSticky || (evento.key !== "ArrowRight" && evento.key !== "ArrowLeft")) return;
+    if (evento.key !== "ArrowRight" && evento.key !== "ArrowLeft") return;
+    if (window.matchMedia("(max-width: 767px)").matches) {
+      evento.preventDefault();
+      mover(evento.key === "ArrowRight" ? 1 : -1);
+      return;
+    }
+    if (!usarSticky) return;
     evento.preventDefault();
     const pasos = Math.max(1, slides.length - 1);
     window.scrollBy({
@@ -95,7 +104,7 @@ export function ImageCarousel({ slides }: { slides: ServicioSlide[] }) {
                   : servicio.precio;
 
                 return (
-                  <article key={`${servicio.id}-${indice}`} className={styles.tarjeta}>
+                  <article key={`${servicio.id}-${indice}`} className={`${styles.tarjeta} ${indice === indiceVisible ? styles.tarjetaVisible : ""}`}>
                     <div className={styles.imagen}>
                       <Image
                         src={imagen ?? servicio.srcImage ?? "/images/avatar-default.svg"}
@@ -125,6 +134,18 @@ export function ImageCarousel({ slides }: { slides: ServicioSlide[] }) {
               })}
             </motion.div>
           </div>
+
+          {slides.length > 1 && (
+            <div className={styles.controles}>
+              <button type="button" aria-label="Servicio anterior" disabled={indiceVisible === 0} onClick={() => mover(-1)}>
+                <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
+              </button>
+              <span aria-live="polite">{indiceVisible + 1} / {slides.length}</span>
+              <button type="button" aria-label="Servicio siguiente" disabled={indiceVisible === slides.length - 1} onClick={() => mover(1)}>
+                <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6" /></svg>
+              </button>
+            </div>
+          )}
 
           {!usarSticky && medidas.distancia > 0 && slides.length > 1 && (
             <p className={styles.pistaTactil}>Deslizá para explorar <span aria-hidden="true">→</span></p>
