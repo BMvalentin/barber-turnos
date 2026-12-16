@@ -1,4 +1,5 @@
 import { Outfit } from "next/font/google";
+import { cookies } from "next/headers";
 import Script from "next/script";
 import "./globals.css";
 import LayoutComponent from "@/components/comunes/LayoutComponent";
@@ -34,6 +35,11 @@ export default async function RootLayout({
     leerIntencionConsentimiento(),
     obtenerAmbitoBaseDatos(),
   ]);
+
+  // El render de servidor no puede aplicar la limpieza de cookies de Auth.js.
+  const revisarCookieSesion = session === null && (await cookies()).getAll().some(
+    ({ name }) => /^(?:__Secure-)?authjs\.session-token(?:\.\d+)?$/.test(name),
+  );
 
   const variablesTema = crearVariablesTema({
     primario: config?.primaryColor,
@@ -71,7 +77,7 @@ export default async function RootLayout({
         <ProveedorDecoracionesTemporales decoraciones={decoracionesProgramadas} ahoraInicial={ahoraInicial}>
           <LayoutComponent
             key={ambitoBaseDatos}
-            session={session}
+            session={revisarCookieSesion ? undefined : session}
             config={{ name: config?.name, logo: config?.logo }}
           >
             <AppGate
