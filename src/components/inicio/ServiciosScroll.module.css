@@ -248,14 +248,19 @@
 
 @media (max-width: 767px) {
   .pista {
-    position: relative;
+    --ancho-tarjeta: min(calc(100% - 3.5rem), 25rem);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     overflow: hidden;
-    padding-inline: 1.25rem;
+    padding-inline: 0;
     scroll-snap-type: none;
   }
 
   .fila {
-    width: 100%;
+    grid-area: 1 / 1;
+    width: var(--ancho-tarjeta);
+    min-width: 0;
+    margin-inline: auto;
     justify-content: center;
     gap: 0;
     will-change: auto;
@@ -277,15 +282,15 @@
   }
 
   .controles {
-    position: absolute;
-    top: calc(min(100vw - 2.5rem, 25rem) / 1.8);
-    left: max(0.5rem, calc((100% - 25rem) / 2 - 0.75rem));
-    right: max(0.5rem, calc((100% - 25rem) / 2 - 0.75rem));
+    grid-area: 1 / 1;
+    align-self: start;
+    justify-self: center;
+    width: var(--ancho-tarjeta);
+    aspect-ratio: 0.9;
     z-index: 1;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    transform: translateY(-50%);
     pointer-events: none;
   }
 
@@ -294,12 +299,21 @@
     width: 44px;
     height: 44px;
     place-items: center;
+    flex-shrink: 0;
     pointer-events: auto;
     border: 1px solid var(--page-separador);
     border-radius: 50%;
     background: var(--admin-surface);
     color: var(--admin-texto-primario);
     cursor: pointer;
+  }
+
+  .controles button:first-child {
+    transform: translateX(-50%);
+  }
+
+  .controles button:last-child {
+    transform: translateX(50%);
   }
 
   .controles button:disabled {
