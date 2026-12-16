@@ -62,6 +62,35 @@ afterEach(() => {
 });
 
 describe("cambio de base de datos", () => {
+  it("rechaza y vence una cookie de sesión malformada sin generar errores en consola", async () => {
+    recargarConBase("base_a");
+    const { authConfig } = await import("@/auth.config");
+    const registrarError = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const request = new Request("http://localhost/api/auth/session", {
+        headers: { cookie: "authjs.session-token.0=fragmento; authjs.session-token.1=invalido" },
+      });
+      const respuesta = await Auth(request, {
+        ...authConfig,
+        secret: "secreto-sintetico-para-pruebas",
+        basePath: "/api/auth",
+        trustHost: true,
+      });
+      expect(respuesta.status).toBe(200);
+      await expect(respuesta.json()).resolves.toBeNull();
+      const cookiesSesion = respuesta.headers.getSetCookie().filter(
+        (cookie) => cookie.startsWith("authjs.session-token."),
+      );
+      expect(cookiesSesion).toEqual([
+        expect.stringMatching(/^authjs\.session-token\.0=; .*Max-Age=0/),
+        expect.stringMatching(/^authjs\.session-token\.1=; .*Max-Age=0/),
+      ]);
+      expect(registrarError).not.toHaveBeenCalled();
+    } finally {
+      registrarError.mockRestore();
+    }
+  });
+
   it("reutiliza Prisma para la misma URL y reemplaza el cliente al cambiarla", async () => {
     recargarConBase("base_a");
     const anterior = (await import("./prisma")).prisma;
