@@ -133,19 +133,18 @@ export function ImageCarousel({ slides }: { slides: ServicioSlide[] }) {
                 );
               })}
             </motion.div>
+            {slides.length > 1 && (
+              <div className={styles.controles}>
+                <button type="button" aria-label="Servicio anterior" disabled={indiceVisible === 0} onClick={() => mover(-1)}>
+                  <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
+                </button>
+                <span className="sr-only" aria-live="polite">{slides[indiceVisible].servicio.nombre}</span>
+                <button type="button" aria-label="Servicio siguiente" disabled={indiceVisible === slides.length - 1} onClick={() => mover(1)}>
+                  <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6" /></svg>
+                </button>
+              </div>
+            )}
           </div>
-
-          {slides.length > 1 && (
-            <div className={styles.controles}>
-              <button type="button" aria-label="Servicio anterior" disabled={indiceVisible === 0} onClick={() => mover(-1)}>
-                <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
-              </button>
-              <span aria-live="polite">{indiceVisible + 1} / {slides.length}</span>
-              <button type="button" aria-label="Servicio siguiente" disabled={indiceVisible === slides.length - 1} onClick={() => mover(1)}>
-                <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6" /></svg>
-              </button>
-            </div>
-          )}
 
           {!usarSticky && medidas.distancia > 0 && slides.length > 1 && (
             <p className={styles.pistaTactil}>Deslizá para explorar <span aria-hidden="true">→</span></p>
