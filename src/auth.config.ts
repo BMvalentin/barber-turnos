@@ -1,3 +1,4 @@
+import { AuthError, JWTSessionError } from "@auth/core/errors";
 import type { NextAuthConfig, Session } from "next-auth";
 import type { JWT } from "next-auth/jwt";
 import { obtenerAmbitoBaseDatos } from "@/lib/conexion-base-datos";
@@ -6,6 +7,13 @@ import { esRolComercial } from "@/types/usuario";
 export const authConfig = {
   session: { strategy: "jwt" },
   providers: [],
+  logger: {
+    error(error) {
+      // Auth.js rechaza el token malformado y vence la cookie al responder a /api/auth/session.
+      if (error instanceof JWTSessionError && error.cause?.err?.name === "JWEInvalid") return;
+      console.error("Error de autenticación", error instanceof AuthError ? error.type : error.name);
+    },
+  },
   callbacks: {
     async jwt({ token, user, trigger }) {
       const ambito = await obtenerAmbitoBaseDatos();

@@ -17,7 +17,7 @@ export default function LayoutComponent({
   config,
 }: {
   children: React.ReactNode;
-  session: Session | null;
+  session: Session | null | undefined;
   config?: ConfiguracionHeader | null;
 }) {
   const pathname = usePathname();

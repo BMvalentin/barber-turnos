@@ -240,3 +240,89 @@
     will-change: auto;
   }
 }
+
+
+.controles {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .pista {
+    --ancho-tarjeta: min(calc(100% - 3.5rem), 25rem);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: hidden;
+    padding-inline: 0;
+    scroll-snap-type: none;
+  }
+
+  .fila {
+    grid-area: 1 / 1;
+    width: var(--ancho-tarjeta);
+    min-width: 0;
+    margin-inline: auto;
+    justify-content: center;
+    gap: 0;
+    will-change: auto;
+  }
+
+  .tarjeta {
+    display: none;
+    width: 100%;
+    max-width: 25rem;
+    min-width: 0;
+  }
+
+  .tarjetaVisible {
+    display: block;
+  }
+
+  .pistaTactil {
+    display: none;
+  }
+
+  .controles {
+    grid-area: 1 / 1;
+    align-self: start;
+    justify-self: center;
+    width: var(--ancho-tarjeta);
+    aspect-ratio: 0.9;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+
+  .controles button {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    flex-shrink: 0;
+    pointer-events: auto;
+    border: 1px solid var(--page-separador);
+    border-radius: 50%;
+    background: var(--admin-surface);
+    color: var(--admin-texto-primario);
+    cursor: pointer;
+  }
+
+  .controles button:first-child {
+    transform: translateX(-50%);
+  }
+
+  .controles button:last-child {
+    transform: translateX(50%);
+  }
+
+  .controles button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  .controles button:focus-visible {
+    outline: 2px solid var(--page-focus-ring);
+    outline-offset: 3px;
+  }
+}
