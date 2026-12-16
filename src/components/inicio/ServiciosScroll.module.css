@@ -248,6 +248,7 @@
 
 @media (max-width: 767px) {
   .pista {
+    position: relative;
     overflow: hidden;
     padding-inline: 1.25rem;
     scroll-snap-type: none;
@@ -276,13 +277,16 @@
   }
 
   .controles {
+    position: absolute;
+    top: calc(min(100vw - 2.5rem, 25rem) / 1.8);
+    left: max(0.5rem, calc((100% - 25rem) / 2 - 0.75rem));
+    right: max(0.5rem, calc((100% - 25rem) / 2 - 0.75rem));
+    z-index: 1;
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 1rem;
-    margin-top: 1.25rem;
-    color: var(--admin-texto-secundario);
-    font-variant-numeric: tabular-nums;
+    justify-content: space-between;
+    transform: translateY(-50%);
+    pointer-events: none;
   }
 
   .controles button {
@@ -290,6 +294,7 @@
     width: 44px;
     height: 44px;
     place-items: center;
+    pointer-events: auto;
     border: 1px solid var(--page-separador);
     border-radius: 50%;
     background: var(--admin-surface);
