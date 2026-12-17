@@ -8,11 +8,13 @@ import { redirect } from "next/navigation";
 export default async function FeriadosYCierresPage() {
   const contexto = await requerirPanel();
   if (contexto?.rol !== "ADMIN") redirect("/admin");
-  const barberoPropioId = contexto.barberoId;
+  const barberoPropio = contexto.barberoId
+    ? { id: contexto.barberoId, nombre: contexto.session.user.name ?? "" }
+    : null;
 
   const [excepciones, barberos] = await Promise.all([
     obtenerExcepcionesActivas(),
-    obtenerBarberosParaSelector(barberoPropioId),
+    obtenerBarberosParaSelector(barberoPropio?.id),
   ]);
 
   return (
@@ -33,7 +35,7 @@ export default async function FeriadosYCierresPage() {
       <FeriadosYCierresCliente
         excepciones={excepciones}
         barberos={barberos}
-        barberoPropioId={barberoPropioId}
+        barberoPropio={barberoPropio}
       />
     </div>
   );

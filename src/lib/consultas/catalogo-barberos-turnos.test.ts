@@ -153,7 +153,7 @@ describe("catálogos de barberos", () => {
     expect(nombreVisibleBarbero(" SIN NOMBRE ")).toBe("Perfil sin nombre");
   });
 
-  it("incluye al administrador conectado aunque su perfil siga pendiente", async () => {
+  it("incluye al administrador conectado aunque su perfil esté inactivo o siga pendiente", async () => {
     const propio = { id: "admin-propio", nombre: "Sin nombre" };
     const empleado = { id: "empleado", nombre: "Alex" };
     const perfiles = [
@@ -164,9 +164,15 @@ describe("catálogos de barberos", () => {
     mocks.barbero.mockResolvedValue(perfiles);
 
     expect(await obtenerBarberosParaSelector(propio.id)).toEqual([propio, empleado]);
+    expect(mocks.barbero).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      where: { ...rolesEquipo, OR: [{ estado: true }, { id: propio.id }] },
+    }));
     expect(await obtenerBarberosParaSelector("otro-admin")).toEqual([
       empleado,
       { id: "otro-admin", nombre: "Sin nombre" },
     ]);
+    expect(mocks.barbero).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      where: { ...rolesEquipo, OR: [{ estado: true }, { id: "otro-admin" }] },
+    }));
   });
 });
