@@ -152,4 +152,21 @@ describe("catálogos de barberos", () => {
     expect(nombreVisibleBarbero("  Alex  ")).toBe("Alex");
     expect(nombreVisibleBarbero(" SIN NOMBRE ")).toBe("Perfil sin nombre");
   });
+
+  it("incluye al administrador conectado aunque su perfil siga pendiente", async () => {
+    const propio = { id: "admin-propio", nombre: "Sin nombre" };
+    const empleado = { id: "empleado", nombre: "Alex" };
+    const perfiles = [
+      { ...propio, _count: actividadVacia },
+      { ...empleado, _count: actividadVacia },
+      { id: "otro-admin", nombre: "Sin nombre", _count: actividadVacia },
+    ];
+    mocks.barbero.mockResolvedValue(perfiles);
+
+    expect(await obtenerBarberosParaSelector(propio.id)).toEqual([propio, empleado]);
+    expect(await obtenerBarberosParaSelector("otro-admin")).toEqual([
+      empleado,
+      { id: "otro-admin", nombre: "Sin nombre" },
+    ]);
+  });
 });

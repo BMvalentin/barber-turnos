@@ -6,11 +6,13 @@ import type { ExcepcionLaboral } from "@/types/excepcion";
 type FeriadosYCierresClienteProps = {
   excepciones: ExcepcionLaboral[];
   barberos: BarberoParaSelector[];
+  barberoPropioId: string | null;
 };
 
 export function FeriadosYCierresCliente({
   excepciones,
   barberos,
+  barberoPropioId,
 }: FeriadosYCierresClienteProps) {
   return (
     <div className="grid min-w-0 gap-4 lg:gap-6">
@@ -18,7 +20,7 @@ export function FeriadosYCierresCliente({
         <h2 id="titulo-agregar-cierre" className="text-base font-semibold text-[var(--admin-texto-primario)]">
           Agregar cierre
         </h2>
-        <FormularioFeriadoYCierre barberos={barberos} />
+        <FormularioFeriadoYCierre barberos={barberos} barberoPropioId={barberoPropioId} />
       </section>
       <section className="admin-card" aria-labelledby="titulo-cierres">
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--admin-border)] p-4 sm:px-6">

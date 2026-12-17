@@ -12,20 +12,21 @@ import type { BarberoParaSelector } from "@/types/barbero";
 
 type FormularioFeriadoYCierreProps = {
   barberos: BarberoParaSelector[];
+  barberoPropioId: string | null;
 };
 
 const CLASE_CAMPO =
   "min-h-11 w-full min-w-0 rounded-lg border border-[var(--admin-border)] bg-[var(--admin-surface-elevated)] px-3 text-[var(--admin-texto-primario)] outline-none placeholder:text-[var(--admin-texto-muted)] focus:ring-2 focus:ring-[var(--page-focus-ring)]";
 
-export function FormularioFeriadoYCierre({ barberos }: FormularioFeriadoYCierreProps) {
+export function FormularioFeriadoYCierre({ barberos, barberoPropioId }: FormularioFeriadoYCierreProps) {
   const [estado, accionFormulario] = useActionState(createExcepcion, ActionStateInicialSimple);
   const opcionesBarbero = useMemo<OpcionDesplegable<string>[]>(() => [
     { valor: "", etiqueta: "Toda la barbería" },
     ...barberos.map((barbero) => ({
       valor: barbero.id,
-      etiqueta: nombreVisibleBarbero(barbero.nombre),
+      etiqueta: barbero.id === barberoPropioId ? "Mi perfil" : nombreVisibleBarbero(barbero.nombre),
     })),
-  ], [barberos]);
+  ], [barberos, barberoPropioId]);
   const { retroalimentar } = useRetroalimentacionAccion({
     mensajeExito: "Cierre agregado",
     descripcionExito: "El feriado o cierre se guardó correctamente.",
