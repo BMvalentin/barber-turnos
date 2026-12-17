@@ -2,11 +2,15 @@ import { FeriadosYCierresCliente } from "@/components/horarios/feriados-y-cierre
 import { Breadcrumb } from "@/components/ui/breadcrumb/Breadcrumb";
 import { obtenerBarberosParaSelector } from "@/lib/consultas/obtener-barberos-para-selector";
 import { obtenerExcepcionesActivas } from "@/lib/consultas/obtener-excepciones-activas";
-import { requerirAdmin } from "@/lib/seguridad/requerir-admin";
+import { requerirPanel } from "@/lib/seguridad/requerir-admin";
 import { redirect } from "next/navigation";
 
 export default async function FeriadosYCierresPage() {
-  if (!(await requerirAdmin())) redirect("/admin");
+  const contexto = await requerirPanel();
+  if (contexto?.rol !== "ADMIN") redirect("/admin");
+  const barberoPropio = contexto.barberoId
+    ? { id: contexto.barberoId, nombre: contexto.session.user.name ?? "" }
+    : null;
 
   const [excepciones, barberos] = await Promise.all([
     obtenerExcepcionesActivas(),
@@ -28,7 +32,11 @@ export default async function FeriadosYCierresPage() {
           <p>Bloqueá turnos cuando la barbería o alguien del equipo no atienda.</p>
         </div>
       </header>
-      <FeriadosYCierresCliente excepciones={excepciones} barberos={barberos} />
+      <FeriadosYCierresCliente
+        excepciones={excepciones}
+        barberos={barberos}
+        barberoPropio={barberoPropio}
+      />
     </div>
   );
 }

@@ -5,27 +5,31 @@ import { createExcepcion } from "@/actions/excepciones/crear.actions";
 import BotonSubmitFormStatus from "@/components/ui/boton-submit-form-status";
 import SelectorDesplegable from "@/components/ui/SelectorDesplegable";
 import type { OpcionDesplegable } from "@/components/ui/SelectorDesplegable";
-import { nombreVisibleBarbero } from "@/lib/barberos/nombre-profesional";
+import { nombreVisibleBarbero, obtenerNombreProfesional } from "@/lib/barberos/nombre-profesional";
 import { useRetroalimentacionAccion } from "@/hooks/useRetroalimentacionAccion";
 import { ActionStateInicialSimple } from "@/types/action-state";
 import type { BarberoParaSelector } from "@/types/barbero";
 
 type FormularioFeriadoYCierreProps = {
   barberos: BarberoParaSelector[];
+  barberoPropio: BarberoParaSelector | null;
 };
 
 const CLASE_CAMPO =
   "min-h-11 w-full min-w-0 rounded-lg border border-[var(--admin-border)] bg-[var(--admin-surface-elevated)] px-3 text-[var(--admin-texto-primario)] outline-none placeholder:text-[var(--admin-texto-muted)] focus:ring-2 focus:ring-[var(--page-focus-ring)]";
 
-export function FormularioFeriadoYCierre({ barberos }: FormularioFeriadoYCierreProps) {
+export function FormularioFeriadoYCierre({ barberos, barberoPropio }: FormularioFeriadoYCierreProps) {
   const [estado, accionFormulario] = useActionState(createExcepcion, ActionStateInicialSimple);
+  const barberoPropioId = barberoPropio?.id;
+  const nombrePropio = obtenerNombreProfesional(barberoPropio?.nombre);
+  const etiquetaPropia = nombrePropio ? `${nombrePropio} (mi perfil)` : "Mi perfil";
   const opcionesBarbero = useMemo<OpcionDesplegable<string>[]>(() => [
     { valor: "", etiqueta: "Toda la barbería" },
-    ...barberos.map((barbero) => ({
-      valor: barbero.id,
-      etiqueta: nombreVisibleBarbero(barbero.nombre),
-    })),
-  ], [barberos]);
+    ...(barberoPropioId ? [{ valor: barberoPropioId, etiqueta: etiquetaPropia }] : []),
+    ...barberos
+      .filter(({ id }) => id !== barberoPropioId)
+      .map(({ id, nombre }) => ({ valor: id, etiqueta: nombreVisibleBarbero(nombre) })),
+  ], [barberos, barberoPropioId, etiquetaPropia]);
   const { retroalimentar } = useRetroalimentacionAccion({
     mensajeExito: "Cierre agregado",
     descripcionExito: "El feriado o cierre se guardó correctamente.",
