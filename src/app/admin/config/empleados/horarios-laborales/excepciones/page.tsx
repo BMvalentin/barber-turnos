@@ -14,7 +14,7 @@ export default async function FeriadosYCierresPage() {
 
   const [excepciones, barberos] = await Promise.all([
     obtenerExcepcionesActivas(),
-    obtenerBarberosParaSelector(barberoPropio?.id),
+    obtenerBarberosParaSelector(),
   ]);
 
   return (

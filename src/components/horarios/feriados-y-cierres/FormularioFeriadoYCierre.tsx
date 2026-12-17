@@ -20,16 +20,16 @@ const CLASE_CAMPO =
 
 export function FormularioFeriadoYCierre({ barberos, barberoPropio }: FormularioFeriadoYCierreProps) {
   const [estado, accionFormulario] = useActionState(createExcepcion, ActionStateInicialSimple);
+  const barberoPropioId = barberoPropio?.id;
   const nombrePropio = obtenerNombreProfesional(barberoPropio?.nombre);
+  const etiquetaPropia = nombrePropio ? `${nombrePropio} (mi perfil)` : "Mi perfil";
   const opcionesBarbero = useMemo<OpcionDesplegable<string>[]>(() => [
     { valor: "", etiqueta: "Toda la barbería" },
-    ...barberos.map((barbero) => ({
-      valor: barbero.id,
-      etiqueta: barbero.id === barberoPropio?.id
-        ? (nombrePropio ? `${nombrePropio} (mi perfil)` : "Mi perfil")
-        : nombreVisibleBarbero(barbero.nombre),
-    })),
-  ], [barberos, barberoPropio?.id, nombrePropio]);
+    ...(barberoPropioId ? [{ valor: barberoPropioId, etiqueta: etiquetaPropia }] : []),
+    ...barberos
+      .filter(({ id }) => id !== barberoPropioId)
+      .map(({ id, nombre }) => ({ valor: id, etiqueta: nombreVisibleBarbero(nombre) })),
+  ], [barberos, barberoPropioId, etiquetaPropia]);
   const { retroalimentar } = useRetroalimentacionAccion({
     mensajeExito: "Cierre agregado",
     descripcionExito: "El feriado o cierre se guardó correctamente.",
